@@ -416,11 +416,17 @@ public partial class SeoPanel
     private string? ImageSize(string? id) =>
         id is not null && _images.GetValueOrDefault(id) is { Width: > 0 } image ? $"{image.Width} × {image.Height}" : null;
 
-    /// <summary>The address line of the search result: the publication's host and the post's path.</summary>
+    /// <summary>
+    /// The address line of the search result: the publication's host and the post's path. The path is the one Content says
+    /// a publication now would give it in this language (its kind's URL pattern: a dated news address has the public id,
+    /// not the slug); the live one in the original language; else, from a Content without patterns, the prefix and slug.
+    /// </summary>
     private string AddressLine()
     {
         var host = _profile?.PrimaryHost is { Length: > 0 } primary ? primary.Trim().TrimEnd('/') : "example.com";
-        var path = _post?.CanonicalPath is { Length: > 0 } canonical && _view?.IsOriginal == true
+        var path = _post?.PlannedPath(_view?.Culture) is { Length: > 0 } planned
+            ? planned
+            : _post?.CanonicalPath is { Length: > 0 } canonical && _view?.IsOriginal == true
             ? canonical
             : "/" + string.Join('/', new[] { _post?.UrlPrefix, _view?.Slug }.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!.Trim('/')));
         return string.Join(" › ", new[] { host }.Concat(path.Split('/', StringSplitOptions.RemoveEmptyEntries)));

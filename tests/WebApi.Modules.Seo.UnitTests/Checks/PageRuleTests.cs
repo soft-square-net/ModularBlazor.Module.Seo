@@ -432,6 +432,18 @@ public class PageRuleTests
         Of(result, "slug-length").ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task A_kind_whose_address_ends_with_the_public_id_has_no_slug_to_measure()
+    {
+        var slug = string.Join('-', Enumerable.Repeat("metro", 14)); // 83, but not in the address
+        var result = await CheckAsync(Post(GoodValues(), GoodBody(), slugs: new Dictionary<string, string> { ["en"] = slug }) with
+        {
+            UrlPattern = "{urlPrefix}/{year}/{month}/{day}/{publicId}"
+        });
+
+        Of(result, "slug-length").ShouldBeEmpty();
+    }
+
     // ---- Translations ----
 
     private static SourcePost Translated(Dictionary<string, object> arabic, bool arabicSlug = true, Dictionary<string, object?>? original = null) =>
@@ -467,6 +479,17 @@ public class PageRuleTests
 
         Of(result, "translation-complete").Select(f => f.Where).ShouldBe(
             [new CheckWhereDto(null, "description", "ar"), new CheckWhereDto(null, "slug", "ar")], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task A_translation_needs_no_slug_of_its_own_when_its_kinds_address_has_none()
+    {
+        var arabic = FullArabic();
+        var dated = Translated(arabic, arabicSlug: false) with { UrlPattern = "{urlPrefix}/{year}/{month}/{day}/{publicId}" };
+
+        Of(await CheckAsync(dated, "ar"), "translation-complete").ShouldBeEmpty();
+        // A slug pattern still asks for one.
+        One(await CheckAsync(dated with { UrlPattern = "{urlPrefix}/{slug}" }, "ar"), "translation-complete").Where.Property.ShouldBe("slug");
     }
 
     [Fact]

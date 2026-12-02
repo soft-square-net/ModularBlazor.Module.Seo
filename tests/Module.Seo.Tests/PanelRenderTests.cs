@@ -88,6 +88,20 @@ public class PanelRenderTests
     }
 
     [Fact]
+    public async Task The_search_result_shows_the_address_content_plans_for_the_post_such_as_a_dated_one()
+    {
+        // A dated news kind: the address has the first publish day and the public id, not the slug.
+        var dated = Post.Replace("\"urlPrefix\": \"news\",",
+            "\"urlPrefix\": \"news\", \"urlPattern\": \"{urlPrefix}/{year}/{month}/{day}/{publicId}\", " +
+            "\"plannedPaths\": { \"und\": \"/news/2026/12/02/k3x9q2m7ab\" },", StringComparison.Ordinal);
+
+        var (html, _) = await RenderAsync(culture: null, arabic: false, goTo: true, post: dated);
+
+        html.ShouldContain("www.dailycoast.example › news › 2026 › 12 › 02 › k3x9q2m7ab");
+        html.ShouldNotContain("floods-close-coast-road</");
+    }
+
+    [Fact]
     public async Task Without_a_go_to_handler_only_results_about_the_panel_s_values_have_the_link()
     {
         var (html, _) = await RenderAsync(culture: null, arabic: false, goTo: false);
@@ -113,10 +127,10 @@ public class PanelRenderTests
 
     // ---- The rendering ----
 
-    private static async Task<(string Html, List<string> Calls)> RenderAsync(string? culture, bool arabic, bool goTo)
+    private static async Task<(string Html, List<string> Calls)> RenderAsync(string? culture, bool arabic, bool goTo, string? post = null)
     {
         var calls = new List<string>();
-        var handler = new FakeApi(calls, culture ?? "en");
+        var handler = new FakeApi(calls, culture ?? "en", post ?? Post);
         var http = Substitute.For<IHttpClientFactory>();
         http.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://gateway.test/") });
 
@@ -156,7 +170,7 @@ public class PanelRenderTests
             $"<body style=\"max-width:380px;margin:16px auto;font-family:system-ui\">{html}</body></html>");
     }
 
-    private sealed class FakeApi(List<string> calls, string culture) : HttpMessageHandler
+    private sealed class FakeApi(List<string> calls, string culture, string post) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -165,7 +179,7 @@ public class PanelRenderTests
             calls.Add($"{request.Method} {path}{body}");
             string? json = path switch
             {
-                "api/content/posts/42" => Post,
+                "api/content/posts/42" => post,
                 _ when path.StartsWith("api/seo/policy/resolve", StringComparison.Ordinal) => Policy,
                 "api/seo/check" => Check(culture),
                 _ => null

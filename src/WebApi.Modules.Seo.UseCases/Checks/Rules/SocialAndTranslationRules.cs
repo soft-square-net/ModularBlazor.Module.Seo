@@ -118,7 +118,7 @@ public sealed class TranslationComplete : IPageRule
             if (translated.Contains(key) && c.Text(key) is not null) continue;
             yield return new(Missing(key), c.Say("Translate it.", "ترجمه."), key);
         }
-        if (c.Post.Slug is null)
+        if (c.Post.Slug is null && c.Post.AddressUsesSlug) // an address with the public id has one for every language
             yield return new(c.Say("The {0} translation has no slug of its own.", "ليس لترجمة {0} معرّف خاص بها.", c.Culture),
                 c.Say("Give it a slug in its language.", "أعطها معرّفًا بلغتها."), "slug");
     }
