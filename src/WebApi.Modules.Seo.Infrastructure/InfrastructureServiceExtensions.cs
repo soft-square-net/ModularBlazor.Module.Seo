@@ -29,6 +29,7 @@ public static class InfrastructureServiceExtensions
         // After AddTenantDbContext's migration initializer: the host runs tenant initializers in registration order.
         services.AddScoped<StarterPolicySeeder>();
         services.AddScoped<StarterPolicyUpgrader>();
+        services.AddScoped<LinkingPolicyUpgrader>();
         services.AddSingleton<ITenantInitializer, StarterPolicyInitializer>();
 
         // The checks read the post (Content), its fields and displays (DynamicFields) and its images (Storage) through

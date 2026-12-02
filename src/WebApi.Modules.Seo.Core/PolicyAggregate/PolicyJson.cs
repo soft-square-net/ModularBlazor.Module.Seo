@@ -24,6 +24,6 @@ public static class PolicyJson
     {
         var policy = JsonSerializer.Deserialize<PolicyDocument>(json, Options) ?? PolicyDocument.Empty;
         // A stored document always has both parts, even when a writer left one out.
-        return new PolicyDocument(policy.Rules ?? [], policy.Profiles ?? new Dictionary<string, PublicationProfile>());
+        return new PolicyDocument(policy.Rules ?? [], policy.Profiles ?? new Dictionary<string, PublicationProfile>(), policy.Linking);
     }
 }

@@ -13,6 +13,8 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 /// <param name="Profiles">The publication profile per language.</param>
 /// <param name="NewRules">Rules that exist but this version does not name (added since it was saved): shown at their starter setting.</param>
 /// <param name="UnavailableRules">Rules this version names that no installed module provides: kept, never run.</param>
+/// <param name="Linking">The keyword link settings: this version's, or the starter ones when it was saved before them.</param>
+/// <param name="LinkingIsNew">True when this version was saved before the keyword link settings: <paramref name="Linking"/> shows the starter ones.</param>
 public sealed record PolicyDto(
     int Version,
     bool IsStarter,
@@ -22,7 +24,9 @@ public sealed record PolicyDto(
     IReadOnlyList<RuleSetting> Rules,
     IReadOnlyDictionary<string, PublicationProfile> Profiles,
     IReadOnlyList<string> NewRules,
-    IReadOnlyList<string> UnavailableRules)
+    IReadOnlyList<string> UnavailableRules,
+    LinkingSettings Linking,
+    bool LinkingIsNew)
 {
     public static PolicyDto From(PolicySnapshot snapshot, IRuleCatalog catalog)
     {
@@ -31,7 +35,8 @@ public sealed record PolicyDto(
         var rules = snapshot.Policy.Rules.Concat(added.Select(StarterPolicy.Setting)).ToList();
         return new PolicyDto(snapshot.Version, snapshot.IsStarter, snapshot.SavedBy, snapshot.SavedAt, snapshot.Comment, rules,
             snapshot.Policy.Profiles, snapshot.IsStarter ? [] : [.. added.Select(r => r.Key)],
-            [.. snapshot.Policy.Rules.Where(r => catalog.Find(r.Rule) is null).Select(r => r.Rule)]);
+            [.. snapshot.Policy.Rules.Where(r => catalog.Find(r.Rule) is null).Select(r => r.Rule)],
+            snapshot.Policy.EffectiveLinking, !snapshot.IsStarter && snapshot.Policy.Linking is null);
     }
 }
 
@@ -50,4 +55,8 @@ public sealed record PolicyVersionPage(IReadOnlyList<PolicyVersionSummary> Items
 /// <param name="Language">The language asked for, or null for none in particular.</param>
 /// <param name="Rules">Every rule with its level and limits there.</param>
 /// <param name="Profile">The publication profile in that language, when it has one.</param>
-public sealed record ResolvedPolicyDto(int Version, string? PostKind, string? Language, IReadOnlyList<ResolvedRule> Rules, PublicationProfile? Profile);
+/// <param name="Linking">The keyword link settings (the same for every kind and language).</param>
+/// <param name="SiteHost">The host readers reach the site on, for the search preview's address line: the profile's
+/// primary host in that language, else another language's, else the tenant's first host name; null when none is known.</param>
+public sealed record ResolvedPolicyDto(int Version, string? PostKind, string? Language, IReadOnlyList<ResolvedRule> Rules, PublicationProfile? Profile,
+    LinkingSettings Linking, string? SiteHost);

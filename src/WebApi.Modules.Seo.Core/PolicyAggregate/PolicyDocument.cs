@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
 
 /// <summary>
@@ -7,9 +9,46 @@ namespace soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
 /// </summary>
 /// <param name="Rules">One entry per rule the policy sets, built-in or added by another module.</param>
 /// <param name="Profiles">The publication profile per language (<c>en</c>, <c>ar</c>).</param>
-public sealed record PolicyDocument(IReadOnlyList<RuleSetting> Rules, IReadOnlyDictionary<string, PublicationProfile> Profiles)
+/// <param name="Linking">The keyword link settings (phase 2); null in a version saved before them, which reads as
+/// <see cref="LinkingSettings.Starter"/>.</param>
+public sealed record PolicyDocument(
+    IReadOnlyList<RuleSetting> Rules,
+    IReadOnlyDictionary<string, PublicationProfile> Profiles,
+    LinkingSettings? Linking = null)
 {
     public static PolicyDocument Empty { get; } = new([], new Dictionary<string, PublicationProfile>());
+
+    /// <summary>The keyword link settings this version applies: its own, or the starter ones when it has none.</summary>
+    [JsonIgnore]
+    public LinkingSettings EffectiveLinking => Linking ?? LinkingSettings.Starter;
+}
+
+/// <summary>
+/// How keyword links are added to the posts' bodies (design.md, "Keyword links"; the <c>Seo.Linking</c> library does
+/// it). The renderer gets them with the public post (Content carries them) or from <c>GET /policy/resolve</c>.
+/// </summary>
+/// <param name="Enabled">Off: no keyword links on any post. A post can turn them off for itself (its
+/// <c>keywordLinks</c> SEO value) but not on.</param>
+/// <param name="MaxLinks">Links per post, 0 to <see cref="MaxLinksLimit"/>. Keyword links and the post's own links share
+/// it, and the post's own links count first (operations.md, "Link budget").</param>
+/// <param name="Rel">The <c>rel</c> of a keyword link to a concept's page elsewhere (its first <c>sameAs</c>):
+/// <c>nofollow</c>, <c>noopener</c>, ... (<see cref="RelValues"/>); null for none. Links to the site's own tag pages
+/// never get one.</param>
+/// <param name="TagPrefix">The path of the tenant's tag pages (<c>/tag</c>): a concept links to <c>/tag/{slug}</c>. Null
+/// while the site has no tag pages (they come with SEO phase 3): concepts link to their first <c>sameAs</c>.</param>
+public sealed record LinkingSettings(bool Enabled, int MaxLinks, string? Rel = null, string? TagPrefix = null)
+{
+    public const int MaxLinksLimit = 100;
+    public const int TagPrefixMaxLength = 200;
+
+    /// <summary>The <c>rel</c> words a keyword link may have.</summary>
+    public static IReadOnlyList<string> RelValues { get; } = ["nofollow", "noopener", "noreferrer", "sponsored", "ugc", "external"];
+
+    /// <summary>
+    /// The starter settings: on, 10 links per post, <c>nofollow</c> on links to other sites, no tag pages yet. The same
+    /// values as <c>Seo.Linking</c>'s <c>KeywordLinkSettings.Starter</c>.
+    /// </summary>
+    public static LinkingSettings Starter { get; } = new(true, 10, "nofollow", null);
 }
 
 /// <summary>

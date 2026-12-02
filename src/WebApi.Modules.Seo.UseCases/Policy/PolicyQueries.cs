@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Contracts.Tenancy;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
 
@@ -56,7 +57,7 @@ public sealed class GetPolicyVersionHandler(IPolicyHistory history, IRuleCatalog
 /// </summary>
 public sealed record ResolvePolicyQuery(string? PostKind, string? Language) : IQuery<Result<ResolvedPolicyDto>>;
 
-public sealed class ResolvePolicyHandler(PolicyReader reader, IRuleCatalog catalog) : IQueryHandler<ResolvePolicyQuery, Result<ResolvedPolicyDto>>
+public sealed class ResolvePolicyHandler(PolicyReader reader, IRuleCatalog catalog, ITenantContext tenant) : IQueryHandler<ResolvePolicyQuery, Result<ResolvedPolicyDto>>
 {
     public async ValueTask<Result<ResolvedPolicyDto>> Handle(ResolvePolicyQuery query, CancellationToken ct)
     {
@@ -70,6 +71,21 @@ public sealed class ResolvePolicyHandler(PolicyReader reader, IRuleCatalog catal
         var current = await reader.CurrentAsync(ct);
         var rules = PolicyResolver.Resolve(current.Policy, catalog.Rules, kind, language);
         var profile = language is null ? null : current.Policy.Profiles.GetValueOrDefault(language);
-        return new ResolvedPolicyDto(current.Version, kind, language, rules, profile);
+        return new ResolvedPolicyDto(current.Version, kind, language, rules, profile, current.Policy.EffectiveLinking,
+            SiteHost(current.Policy, language, tenant.Tenant));
     }
+
+    /// <summary>
+    /// The site's host for a language: that language's profile, else the first other profile (by language) with a
+    /// primary host, else the tenant's first host name (the names the platform resolves the tenant by).
+    /// </summary>
+    public static string? SiteHost(PolicyDocument policy, string? language, TenantInfo? tenant)
+    {
+        if (language is not null && Host(policy.Profiles.GetValueOrDefault(language)?.PrimaryHost) is { } own) return own;
+        foreach (var (_, profile) in policy.Profiles.OrderBy(p => p.Key, StringComparer.Ordinal))
+            if (Host(profile.PrimaryHost) is { } other) return other;
+        return tenant?.Hosts?.Select(Host).FirstOrDefault(h => h is not null);
+    }
+
+    private static string? Host(string? host) => string.IsNullOrWhiteSpace(host) ? null : host.Trim().TrimEnd('/').ToLowerInvariant();
 }

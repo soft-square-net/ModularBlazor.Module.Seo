@@ -457,6 +457,36 @@
           }
         }
       },
+      "LinkingSettings": {
+        "required": [
+          "enabled",
+          "maxLinks",
+          "rel",
+          "tagPrefix"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "maxLinks": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tagPrefix": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "PolicyDto": {
         "required": [
           "version",
@@ -467,7 +497,9 @@
           "rules",
           "profiles",
           "newRules",
-          "unavailableRules"
+          "unavailableRules",
+          "linking",
+          "linkingIsNew"
         ],
         "type": "object",
         "properties": {
@@ -520,6 +552,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "linking": {
+            "$ref": "#/components/schemas/LinkingSettings"
+          },
+          "linkingIsNew": {
+            "type": "boolean"
           }
         }
       },
@@ -555,6 +593,16 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "linking": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LinkingSettings"
+              }
             ]
           }
         }
@@ -727,7 +775,9 @@
           "postKind",
           "language",
           "rules",
-          "profile"
+          "profile",
+          "linking",
+          "siteHost"
         ],
         "type": "object",
         "properties": {
@@ -761,6 +811,15 @@
               {
                 "$ref": "#/components/schemas/PublicationProfile"
               }
+            ]
+          },
+          "linking": {
+            "$ref": "#/components/schemas/LinkingSettings"
+          },
+          "siteHost": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

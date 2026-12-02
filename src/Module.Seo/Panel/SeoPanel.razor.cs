@@ -82,6 +82,7 @@ public partial class SeoPanel
     private SeoForm _form = new();
     private PanelLimits _limits = PanelLimits.Starter;
     private PublicationProfile? _profile;
+    private string? _siteHost;
     private CheckSummary? _check;
     private string? _checkError;
     private bool _checking;
@@ -219,11 +220,13 @@ public partial class SeoPanel
                 var policy = await Api.ResolvePolicyAsync(_post.Kind, language);
                 _limits = PanelLimits.From(policy, language);
                 _profile = policy.Profile;
+                _siteHost = policy.SiteHost;
             }
             catch (Exception ex) when (ex is SeoApiException or HttpRequestException or JsonException)
             {
                 _limits = PanelLimits.StarterFor(language); // the previews still work, with the starter limits
                 _profile = null;
+                _siteHost = null;
             }
         }
         await LoadImagesAsync();
@@ -416,10 +419,19 @@ public partial class SeoPanel
     private string? ImageSize(string? id) =>
         id is not null && _images.GetValueOrDefault(id) is { Width: > 0 } image ? $"{image.Width} × {image.Height}" : null;
 
-    /// <summary>The address line of the search result: the publication's host and the post's path.</summary>
+    /// <summary>
+    /// The site's host as the server resolves it (the profile's primary host in the post's language, another
+    /// language's, else the tenant's host name), or a placeholder when none is known.
+    /// </summary>
+    private string SiteHost() =>
+        _siteHost is { Length: > 0 } host ? host.Trim().TrimEnd('/')
+        : _profile?.PrimaryHost is { Length: > 0 } primary ? primary.Trim().TrimEnd('/')
+        : L["(site address)"];
+
+    /// <summary>The address line of the search result: the site's host and the post's path.</summary>
     private string AddressLine()
     {
-        var host = _profile?.PrimaryHost is { Length: > 0 } primary ? primary.Trim().TrimEnd('/') : "example.com";
+        var host = SiteHost();
         var path = _post?.CanonicalPath is { Length: > 0 } canonical && _view?.IsOriginal == true
             ? canonical
             : "/" + string.Join('/', new[] { _post?.UrlPrefix, _view?.Slug }.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!.Trim('/')));

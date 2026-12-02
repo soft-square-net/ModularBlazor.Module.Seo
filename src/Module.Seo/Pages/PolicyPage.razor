@@ -174,6 +174,49 @@
       </section>
     }
 
+    <section class="mud-paper mud-elevation-1 seo-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Keyword links"]</h2>
+      <p class="mud-typography mud-typography-body2 seo-muted">
+        @L["The first mention of each of a post's keywords in its body links to the keyword's tag page, or to its page elsewhere while the site has no tag pages. Never in headings, links, quotations, captions or code. A post can turn them off for itself."]
+      </p>
+      @if (_form.LinkingIsNew)
+      {
+        <p class="mud-typography mud-typography-body2"><span class="seo-chip">@L["New settings"]</span> @L["This version was saved before keyword links: these are the starter settings until you save."]</p>
+      }
+      <div class="seo-actions">
+        <label class="seo-check">
+          <input type="checkbox" @bind="_form.Linking.Enabled" disabled="@ReadOnly" />
+          @L["Add keyword links"]
+        </label>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-link-max">@L["Links per post"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <input id="seo-link-max" class="mud-input-slot" type="number" min="0" max="100" dir="ltr" @bind="_form.Linking.MaxLinks" disabled="@ReadOnly" />
+          </div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-link-rel">@L["rel of links to other sites"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <input id="seo-link-rel" class="mud-input-slot" dir="ltr" list="seo-rels" placeholder="@L["none"]" @bind="_form.Linking.Rel" disabled="@ReadOnly" />
+          </div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-link-tags">@L["Tag pages path"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <input id="seo-link-tags" class="mud-input-slot" dir="ltr" placeholder="@L["no tag pages yet"]" @bind="_form.Linking.TagPrefix" disabled="@ReadOnly" />
+          </div>
+        </div>
+      </div>
+      <p class="mud-typography mud-typography-caption seo-muted">
+        @L["Links per post counts the post's own links first. The tag pages path is like /tag: a keyword links to /tag/its-slug."]
+      </p>
+      <datalist id="seo-rels">
+        <option value="nofollow"></option>
+        <option value="nofollow noopener"></option>
+        <option value="noopener"></option>
+      </datalist>
+    </section>
+
     <datalist id="seo-kinds">
       @foreach (var kind in _kinds.Concat(_form.NamedKinds()).Distinct())
       {

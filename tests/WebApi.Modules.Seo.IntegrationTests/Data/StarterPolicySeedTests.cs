@@ -48,6 +48,7 @@ public sealed class StarterPolicySeedTests : IDisposable
         services.AddScoped<StarterPolicySeeder>();
         services.AddScoped<IPolicyHistory>(sp => new PolicyHistory(sp.GetRequiredService<SeoDbContext>()));
         services.AddScoped<StarterPolicyUpgrader>();
+        services.AddScoped<LinkingPolicyUpgrader>();
         return services.BuildServiceProvider();
     }
 
@@ -120,6 +121,26 @@ public sealed class StarterPolicySeedTests : IDisposable
         policy.Version.ShouldBe(2);
         PolicyJson.Write(policy.Read()).ShouldBe(PolicyJson.Write(StarterPolicy.Create()));
         (await check.PolicyVersions.SingleAsync(v => v.Number == 2, Ct)).Comment.ShouldBe(StarterPolicyUpgrader.Comment);
+    }
+
+    [Fact]
+    public async Task Activation_gives_a_policy_saved_before_phase_2_the_keyword_link_settings_once()
+    {
+        await using (var context = _database.For("acme"))
+        {
+            context.Add(SeoPolicy.Create(StarterPolicy.Create() with { Linking = null }, RuleCatalog.Find, SeoPolicy.StarterActor, Now, StarterPolicySeeder.Comment));
+            await context.SaveChangesAsync(Ct);
+        }
+        await using var module = Module();
+
+        await InitializeAsync(module, "acme");
+        await InitializeAsync(module, "acme"); // again: nothing more
+
+        await using var check = _database.For("acme");
+        var policy = await check.Policies.SingleAsync(Ct);
+        policy.Version.ShouldBe(2);
+        policy.Read().Linking.ShouldBe(LinkingSettings.Starter);
+        (await check.PolicyVersions.SingleAsync(v => v.Number == 2, Ct)).Comment.ShouldBe(LinkingPolicyUpgrader.Comment);
     }
 
     [Fact]

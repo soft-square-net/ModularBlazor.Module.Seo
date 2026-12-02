@@ -6,7 +6,9 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 
 /// <summary>
 /// Save the policy as its next version. <paramref name="BasedOn"/> is the version the editor opened (0 for the starter
-/// policy); when someone saved since, the save is refused (409) so it cannot undo their change.
+/// policy); when someone saved since, the save is refused (409) so it cannot undo their change. A policy without
+/// keyword link settings (<see cref="PolicyDocument.Linking"/> null: a client older than them, or the profile page)
+/// keeps the current version's.
 /// </summary>
 public sealed record SavePolicyCommand(int BasedOn, PolicyDocument Policy, string? Comment) : ICommand<Result<PolicyDto>>;
 
@@ -34,17 +36,21 @@ public sealed class SavePolicyHandler(IRepository<SeoPolicy> policies, IRuleCata
             return Result<PolicyDto>.Conflict(
                 $"The policy changed since you opened it (you had version {command.BasedOn}, it is now {current}). Reload it and make your change again.");
 
+        var document = command.Policy.Linking is null
+            ? command.Policy with { Linking = policy?.Read().Linking ?? LinkingSettings.Starter }
+            : command.Policy;
+
         PolicyVersion saved;
         if (policy is null)
         {
-            policy = SeoPolicy.Create(command.Policy, catalog.Find, me, now, command.Comment);
+            policy = SeoPolicy.Create(document, catalog.Find, me, now, command.Comment);
             saved = policy.Versions.Single();
             Announce(saved, me, now);
             await policies.AddAsync(policy, ct);
         }
         else
         {
-            saved = policy.Save(command.BasedOn, command.Policy, catalog.Find, me, now, command.Comment);
+            saved = policy.Save(command.BasedOn, document, catalog.Find, me, now, command.Comment);
             Announce(saved, me, now);
             await policies.UpdateAsync(policy, ct);
         }
