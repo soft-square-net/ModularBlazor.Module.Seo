@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using soft.square.net.ModularBlazor.Abstractions.Shell;
 using soft.square.net.Module.Seo.Panel;
 using soft.square.net.WebApi.Modules.Seo.Client;
 using ClientMeasure = soft.square.net.Module.Seo.Measuring.TextMeasure;
@@ -411,6 +412,26 @@ public class PanelTests
     [InlineData("contentdesigner/studio/42", null)]
     public void The_context_panel_reads_the_post_from_content_s_route(string relative, string? expected) =>
         SeoPostPanel.PostFromRoute(relative).ShouldBe(expected);
+
+    [Fact]
+    public void The_studio_finds_the_panel_in_its_designer_dock_by_the_local_id_seo()
+    {
+        var dock = typeof(SeoPanel).Assembly.GetCustomAttributes(typeof(DockPanelAttribute), false).Cast<DockPanelAttribute>().Single();
+
+        dock.Id.ShouldBe("seo");
+        dock.ForStudio.ShouldBe("contentdesigner.designer");
+        dock.ForContext.ShouldBe(["content.post"]);
+        dock.Component.ShouldBe(typeof(SeoPostPanel));
+    }
+
+    [Fact]
+    public void Go_to_reaches_the_host_as_the_studio_s_json_with_a_number_per_request()
+    {
+        JsonNode.Parse(SeoPanelContext.GoToValue("12", new SeoLocation("imageAlt", "node-7"), 3))!.ToJsonString()
+            .ShouldBe("""{"postId":12,"content":"node-7","property":"headline","n":3}""".Replace("headline", "imageAlt"));
+        JsonNode.Parse(SeoPanelContext.GoToValue("12", new SeoLocation("headline"), 4))!.ToJsonString()
+            .ShouldBe("""{"postId":12,"property":"headline","n":4}""");
+    }
 
     [Fact]
     public void The_preview_image_is_the_social_card_rendition_about_600_px_wide()

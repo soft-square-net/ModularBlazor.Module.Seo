@@ -6,8 +6,8 @@
 
 @*
   The SEO panel as the shell mounts it, for hosts that do not reference this module (docs/panel.md, "Hosting without a
-  reference"): the ContentDesigner studio's dock and Content's post page. It reads the post, version, language and
-  unsaved state from the page context (SeoPanelContext), and announces "go to" and its saves there.
+  reference"): the ContentDesigner studio's Designer dock and Content's post page. It reads the post, the host's saves,
+  the language and the unsaved state from the page context (SeoPanelContext), and asks the host to "go to" a place there.
 *@
 
 <SeoPanel PostId="@_postId" Version="@_version" Culture="@_culture" HostHasChanges="@_dirty" CheckRequest="@_checkRequest"
@@ -44,9 +44,13 @@
     var postId = PostOf(Context?.ContextValue) ?? PostOf(PageContext.Get(SeoPanelContext.Post)) ?? PostFromRoute(Nav.ToBaseRelativePath(Nav.Uri));
     var versionText = PageContext.Get(SeoPanelContext.Version);
     int? version = int.TryParse(versionText, NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : null;
-    var culture = PageContext.Get(SeoPanelContext.Culture) is { Length: > 0 } c ? c : null;
-    var dirty = string.Equals(PageContext.Get(SeoPanelContext.Dirty), "true", StringComparison.OrdinalIgnoreCase);
-    var check = PageContext.Get(SeoPanelContext.Check);
+    var culture = (PageContext.Get(SeoPanelContext.StudioCulture) ?? PageContext.Get(SeoPanelContext.Culture)) is { Length: > 0 } c ? c : null;
+    var dirty = (postId is not null && PageContext.Get(SeoPanelContext.StudioUnsaved) == postId)
+                || string.Equals(PageContext.Get(SeoPanelContext.Dirty), "true", StringComparison.OrdinalIgnoreCase);
+    // The studio's "{postId}:{n}" after each of its saves (another post's is not ours), or Content's check request.
+    var studioSaved = PageContext.Get(SeoPanelContext.StudioSaved);
+    if (studioSaved is not null && postId is not null && !studioSaved.StartsWith(postId + ":", StringComparison.Ordinal)) studioSaved = null;
+    var check = studioSaved ?? PageContext.Get(SeoPanelContext.Check);
     var changed = postId != _postId || version != _version || culture != _culture || dirty != _dirty;
     if (check is not null && check != _checkSeen)
     {
@@ -55,9 +59,10 @@
       changed = true;
     }
     (_postId, _version, _culture, _dirty) = (postId, version, culture, dirty);
-    // A host that tells the panel its version speaks the contract: it reads the post again when the panel saves, and
-    // moves focus on "go to" (docs/panel.md). Without it, results outside the panel get no "go to" link.
-    _hostListens = versionText is not null;
+    // The studio's dock, and a host that tells the panel its version, speak the contract: they select the place on
+    // "go to" and read the post again when the panel saves (docs/panel.md). Without it, results outside the panel get no
+    // "go to" link.
+    _hostListens = InStudio || versionText is not null;
     return changed;
   }
 
@@ -72,10 +77,16 @@
   private static string? PostOf(string? value) =>
     int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0 ? id.ToString(CultureInfo.InvariantCulture) : null;
 
+  /// <summary>Mounted by the ContentDesigner studio (its dock panel, local id "seo").</summary>
+  private bool InStudio => Context?.ContributionId?.EndsWith(":seo", StringComparison.Ordinal) == true;
+
+  private int _goToCount;
+
+  /// <summary>Asks the host to select the place; the host clears the key once it has.</summary>
   private Task AnnounceGoTo(string location)
   {
-    PageContext.Set(SeoPanelContext.GoTo, location);
-    PageContext.Clear(SeoPanelContext.GoTo);
+    if (_postId is null || SeoLocation.Parse(location) is not { } where) return Task.CompletedTask;
+    PageContext.Set(SeoPanelContext.GoTo, SeoPanelContext.GoToValue(_postId, where, ++_goToCount));
     return Task.CompletedTask;
   }
 

@@ -57,7 +57,7 @@ referencing this module (with `DynamicComponent` and a type it resolves at run t
 | `PostId` | `string?` | Content's post id. Required |
 | `Version` | `int?` | The version the host has open. A new value (the host saved) reads the post again and checks it. Null: the current version |
 | `Culture` | `string?` | The language shown and checked (`ar`, `en-GB`). Null: the post's original language |
-| `GoTo` | `EventCallback<string>` | "Go to" on a finding whose place is outside the panel. The location as text (below). Without a handler, only findings about the panel's own values get the link |
+| `GoTo` | `EventCallback<string>` | "Go to" on a finding whose place is outside the panel. The location as text (below; the page-context form is JSON). Without a handler, only findings about the panel's own values get the link |
 | `Saved` | `EventCallback<int>` | The panel saved the SEO values; the post's new version. Read the post again |
 | `HostHasChanges` | `bool` | The host has unsaved changes: the panel does not save and says "Save the post first" |
 | `ReadOnly` | `bool` | Show without editing; checks and previews still work |
@@ -86,41 +86,41 @@ The module declares the panel twice in `ModuleInfo.cs`, as the platform's shell 
 host's panel root component with `SeoPostPanel`, which speaks the page context (`IPageContext`) instead of parameters:
 
 ```csharp
-[assembly: DockPanel("panel", "SEO", typeof(SeoPostPanel), ForStudio = "contentdesigner",
-    ForContext = new[] { "content.post" }, Area = "right", Icon = "search-check", Order = 40)]
+[assembly: DockPanel("seo", "SEO", typeof(SeoPostPanel), ForStudio = "contentdesigner.designer",
+    ForContext = new[] { "content.post" }, Area = "right", Icon = "search-check", Order = 20)]
 [assembly: ContextPanel("post-panel", "SEO", typeof(SeoPostPanel), ForRoutes = new[] { "contents/posts/*" }, ...)]
 ```
 
-So the studio lists it among its panes (`IStudioPanels.For("contentdesigner", ["content.post"])`, id `seo:panel`)
-with no code of its own, and Content's post page (`/contents/posts/{id}`) gets it beside the page by its route.
+So the studio's Designer dock (beside the canvas, Properties and Toolbox) lists it with no code of its own and knows it
+by the local id `seo`; Content's post page (`/contents/posts/{id}`) gets it beside the page by its route. Without
+Module.Seo the studio lists nothing and sets none of the keys.
 
 `SeoPostPanel` reads the post id from `ContributionContext.ContextValue`, else the page-context key `content.post`,
-else Content's route. The other keys (`SeoPanelContext`):
+else Content's route. The other keys (`SeoPanelContext`).
+
+**The ContentDesigner studio** (its contract for wave 4b, ContentDesigner PR #32, `Studio/SeoPanelHost.cs`):
 
 | Key | Direction | Value |
 | --- | --- | --- |
-| `content.post` | host → panel | The post id (the studio sets it already) |
-| `content.post.version` | host → panel | The version open; a new value reads the post again and checks it. **Setting it says the host speaks the contract**: it gets "go to" links for every place and reads the post again on `seo.saved` |
-| `content.post.culture` | host → panel | The language shown; none: the original |
+| `contentdesigner.saved` | studio → panel | `{postId}:{n}` after every save that changes the page: the panel reads the post again (keeping what is being typed) and checks it |
+| `contentdesigner.culture` | studio → panel | The language shown (BCP 47); none: the post's own language |
+| `contentdesigner.unsaved` | studio → panel | `{postId}` while the studio has unsaved edits: the panel does not save its values and asks to save the post first |
+| `seo.goto` | panel → studio | JSON `{"postId":12,"content":"…","property":"headline","n":3}`: `content` (a node id) and `property` optional, `n` differs per request. The studio selects the place, focuses the value in Properties, and clears the key |
+| `seo.saved` | panel → host | The panel saved the SEO values: the post's new version (set and cleared at once). The studio also catches up from Content's events |
+
+**Content's post page** (a proposal; Content sets none of them yet):
+
+| Key | Direction | Value |
+| --- | --- | --- |
+| `content.post` | host → panel | The post id |
+| `content.post.version` | host → panel | The version open; a new value reads the post again and checks it. Setting it says the host selects places on `seo.goto` and reads the post again on `seo.saved` |
+| `content.post.culture` | host → panel | The language shown |
 | `content.post.dirty` | host → panel | `true` while the host has unsaved changes |
-| `seo.check` | host → panel | Any new value checks now |
-| `seo.goto` | panel → host | "Go to": the location text above |
-| `seo.saved` | panel → host | The panel saved; the post's new version |
+| `seo.check` | host → panel | Any new value: the host saved; read again and check |
+| `seo.goto`, `seo.saved` | panel → host | As for the studio |
 
-The panel **sets `seo.goto` and `seo.saved` and clears them at once**: read them in the `IPageContext.Changed` handler
-and ignore the change where the key is gone. For the studio (wave 4b):
-
-```csharp
-PageContext.Changed += () =>
-{
-    if (PageContext.Get("seo.goto") is { } location) SelectPlace(location);   // "headline" or "{nodeId}/{property}"
-    if (PageContext.Get("seo.saved") is { } version) _ = session.CatchUpAsync();
-};
-// after opening the post, after every save, on a language switch, on edits:
-PageContext.Set("content.post.version", session.Version.ToString(CultureInfo.InvariantCulture));
-PageContext.Set("content.post.culture", session.Culture);
-PageContext.Set("content.post.dirty", session.Dirty ? "true" : "false");
-```
+Without either (Content's page today), results outside the panel get no "go to" link, and after a save the panel says
+the page shows the version before.
 
 ## Reading and saving the values
 
@@ -154,5 +154,7 @@ Listed as design questions in the PR:
 
 - Content's post page shows the panel by route; it does not set the version, culture or dirty keys yet, so there the
   panel has "go to" only for its own values and, after saving, asks to reload the page.
+- The panel saves the SEO values itself (a new version through Content). The studio catches up from Content's events
+  (or `seo.saved`); while it has unsaved edits, the panel does not save.
 - The panel checks once when it opens, served from the cache when fresh.
 - A translated text whose original is empty is hashed as an empty text.

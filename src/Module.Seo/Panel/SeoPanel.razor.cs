@@ -54,7 +54,10 @@ public partial class SeoPanel
     /// <summary>Show the values without editing them (the checks and previews still work).</summary>
     [Parameter] public bool ReadOnly { get; set; }
 
-    /// <summary>Any new value asks for a check now (a host whose save does not change <see cref="Version"/>).</summary>
+    /// <summary>
+    /// Any new value says the host saved without telling its version: the panel reads the post again (keeping values being
+    /// typed) and checks it.
+    /// </summary>
     [Parameter] public int CheckRequest { get; set; }
 
     /// <summary>
@@ -152,8 +155,14 @@ public partial class SeoPanel
 
         if (CheckRequest != _checkRequestSeen)
         {
+            // The host saved (its version is not known here): read the post again, keeping what the editor is typing.
             _checkRequestSeen = CheckRequest;
-            await RunCheckAsync();
+            var typing = _form.IsDirty ? _form : null;
+            if (await LoadPostAsync())
+            {
+                if (typing is not null) _form = typing;
+                await RunCheckAsync();
+            }
         }
     }
 
