@@ -386,5 +386,6 @@ Validation and golden-file tests ([operations.md](operations.md)) grow with ever
 ## Open points
 
 - The exact limits in the starter policy, per language (Arabic headlines run longer in characters).
-- How Content's public post carries the linking settings and the concepts (one call or two).
+- ~~How Content's public post carries the linking settings and the concepts~~: one call; the public post carries
+  both ([rollout.md](rollout.md), wave 5c).
 - Podcasts (`post.podcast`, RSS per series), a later design; pageview analytics, outside Module.Seo.
