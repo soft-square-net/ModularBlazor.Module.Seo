@@ -182,12 +182,15 @@ stores no post data. The starter posts get:
 | --- | --- | --- |
 | `description` | Text | Already there: meta description, `og:description` |
 | `keywords` | Keyword | Already there |
-| `seoTitle` | Text, optional | `<title>` and `og:title` instead of the headline |
-| `socialImage` | Asset, optional | `og:image` instead of the lead image |
+| `seoTitle` | Text, optional | `<title>` instead of the headline |
+| `ogTitle`, `ogDescription`, `ogImage` | Text, Text, Asset, optional | The Open Graph set (Facebook, LinkedIn, WhatsApp, Telegram); falls back to the SEO title, description and lead image |
+| `xTitle`, `xDescription`, `xImage` | Text, Text, Asset, optional | The X card set; falls back to the Open Graph set |
 | `noindex` | Boolean | `robots` meta, and left out of sitemaps |
 | `canonical` | Url, optional | When the post copies another page |
 | `keywordLinks` | Boolean, default yes | Turns keyword links off for this post |
 | `keywordLinkExceptions` | Text, multiple | Concepts not to link here (ids) |
+| `cornerstone` | Boolean | A cornerstone post for its concepts ([operations.md](operations.md)) |
+| `relatedPinned`, `relatedHidden` | Post references, multiple | Items pinned to or removed from `seo.related` |
 
 ## Keyword links
 
