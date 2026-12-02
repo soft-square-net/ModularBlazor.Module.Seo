@@ -21,8 +21,8 @@ public sealed record FindingView(string Rule, SeoLevel Level, string Message, st
 
     /// <summary>The English name of the place "go to" moves to, or null when there is none.</summary>
     public string? PlaceLabel => Location?.Property is { } property
-        ? Location.Content is null ? SeoKeys.Label(property) : "In a block"
-        : Location?.Content is not null ? "In a block" : null;
+        ? Location.Content is null ? SeoKeys.Label(property) : "the block"
+        : Location?.Content is not null ? "the block" : null;
 }
 
 /// <summary>The results of one check, as the panel shows them.</summary>

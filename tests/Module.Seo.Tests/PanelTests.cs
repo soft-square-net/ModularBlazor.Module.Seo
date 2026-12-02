@@ -245,7 +245,7 @@ public class PanelTests
         block.Blocks.ShouldBeTrue();
         block.LevelClass.ShouldBe("seo-level-blocks");
         block.LevelText.ShouldBe("Blocks publishing");
-        block.PlaceLabel.ShouldBe("In a block");
+        block.PlaceLabel.ShouldBe("the block");
         block.Fix.ShouldBeNull();
 
         var title = summary.Findings[1];

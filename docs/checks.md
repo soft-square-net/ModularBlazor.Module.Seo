@@ -17,8 +17,8 @@ rules of [page-rules.md](page-rules.md).
 
 ## When checks run
 
-On save, before publishing, and on Validate; never while the editor types. The editor calls `POST /api/seo/check`
-after a save or on Validate. Content's publish step asks the module's `IPublishCheck` (key `seo`) before it publishes.
+On save, before publishing, and on Validate; never while the editor types. The SEO panel ([panel.md](panel.md)) calls
+`POST /api/seo/check` when it opens, after a save and on Validate. Content's publish step asks the module's `IPublishCheck` (key `seo`) before it publishes.
 
 ## How a post is checked
 

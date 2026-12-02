@@ -76,7 +76,7 @@
                 <span class="seo-finding-level">@L[finding.LevelText]</span>
                 @if (finding.Measure is { } measure)
                 {
-                  <span class="seo-muted seo-small" dir="ltr">@measure.Value / @measure.Limit @L[Texts.Units.GetValueOrDefault(measure.Unit, measure.Unit)]</span>
+                  <span class="seo-muted seo-small">@measure.Value / @measure.Limit @L[Texts.Units.GetValueOrDefault(measure.Unit, measure.Unit)]</span>
                 }
               </div>
               <div class="mud-typography mud-typography-body2">@finding.Message</div>
@@ -291,8 +291,8 @@
   {
     <div class="seo-meter @(text.Over ? "is-over" : text.Share >= 0.9 ? "is-near" : "")">
       <span class="seo-meter-label">@label</span>
+      <span class="seo-meter-text">@L["{0} of {1} px", text.Size, text.Limit]</span>
       <meter min="0" max="@text.Limit" high="@(text.Limit * 9 / 10)" optimum="0" value="@text.Size" aria-label="@label"></meter>
-      <span class="seo-meter-text" dir="ltr">@L["{0} of {1} px", text.Size, text.Limit]</span>
     </div>
   };
 }

@@ -149,10 +149,6 @@
     font-size: 13px;
     line-height: 1.58;
     color: var(--mud-palette-text-secondary);
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
 }
 
 .seo-meter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; margin-block-start: 6px; font-size: 0.8125rem; }
