@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "SEO",
-    "description": "SEO for the newsroom: the tenant's SEO policy (rules that warn or block publishing, per post kind and language) and its publication profile.",
+    "description": "SEO for the newsroom: the tenant's SEO policy (rules that warn or block publishing, per post kind and language), its publication profile, and the checks of each post's page before it is published.",
     "version": "0.1.0"
   },
   "servers": [
@@ -216,10 +216,223 @@
           }
         }
       }
+    },
+    "/api/seo/check": {
+      "post": {
+        "tags": [
+          "Checks"
+        ],
+        "summary": "Check a post's page against the SEO policy.",
+        "operationId": "Seo_CheckPost",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "CheckedPostDto": {
+        "required": [
+          "id",
+          "version",
+          "culture",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "culture": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        }
+      },
+      "CheckFindingDto": {
+        "required": [
+          "rule",
+          "level",
+          "message",
+          "fix",
+          "where"
+        ],
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/SeoLevel"
+          },
+          "message": {
+            "type": "string"
+          },
+          "fix": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "where": {
+            "$ref": "#/components/schemas/CheckWhereDto"
+          },
+          "measure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckMeasureDto"
+              }
+            ]
+          }
+        }
+      },
+      "CheckMeasureDto": {
+        "required": [
+          "value",
+          "limit",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unit": {
+            "type": "string"
+          }
+        }
+      },
+      "CheckRequest": {
+        "required": [
+          "postId",
+          "version",
+          "culture"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "culture": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CheckResultDto": {
+        "required": [
+          "policyVersion",
+          "post",
+          "passed",
+          "findings",
+          "notChecked",
+          "notes",
+          "checkedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "policyVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "post": {
+            "$ref": "#/components/schemas/CheckedPostDto"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckFindingDto"
+            }
+          },
+          "notChecked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CheckWhereDto": {
+        "required": [
+          "content",
+          "property",
+          "culture"
+        ],
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "property": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "culture": {
+            "type": "string"
+          }
+        }
+      },
       "LimitDefinition": {
         "required": [
           "key",
@@ -739,6 +952,9 @@
     },
     {
       "name": "Rules"
+    },
+    {
+      "name": "Checks"
     }
   ]
 }
