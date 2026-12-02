@@ -122,7 +122,12 @@ public sealed class PostIndexer(IPublishedPostSource content, ILinkGraphStore st
         return [.. policy.Policy.Profiles.Values.Select(p => p.PrimaryHost).OfType<string>().Where(h => h.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
-    /// <summary>The languages to read: every address's, the translations, and the public post's served languages; none known: Content's default.</summary>
+    /// <summary>
+    /// The languages to read: every address's, the translations, and the public post's served languages, then always the
+    /// post's own page (no language: Content's default), since Content names only the translations in <c>languages</c> and
+    /// leaves <c>servedLanguages</c> empty for a document in its own language. A page Content serves in a language already
+    /// read is skipped by its <c>Content-Language</c>.
+    /// </summary>
     public static IReadOnlyList<string?> Cultures(PostPublication published, JsonElement post)
     {
         var cultures = new List<string>();
@@ -134,7 +139,7 @@ public sealed class PostIndexer(IPublishedPostSource content, ILinkGraphStore st
         foreach (var l in published.Languages ?? []) Add(l);
         foreach (var l in KeywordLinkRequests.Strings(Property(post, "servedLanguages"))) Add(l);
         foreach (var l in KeywordLinkRequests.Strings(Property(post, "languages"))) Add(l);
-        return cultures.Count == 0 ? [null] : [.. cultures];
+        return [.. cultures, null];
     }
 
     /// <summary>The page's address in a language: its address there, else the post's address without a language, its permalink, its public path.</summary>

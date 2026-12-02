@@ -178,10 +178,29 @@ public sealed class LinkGraphTests : IDisposable
         return await act(new CornerstoneHandlers(new LinkGraphStore(context), access, new FixedClock(Now)));
     }
 
+    [Fact]
+    public async Task A_post_whose_addresses_name_no_language_keeps_its_own_page_and_its_translations()
+    {
+        // Content names only the translations (ar) and leaves the post's own language (en) to its default page.
+        _content.Add(4, concepts: ["q85"], pages:
+        [
+            ("en", Page("Cairo", "/tag/cairo")),
+            ("ar", Page("القاهرة", "/tag/cairo"))
+        ]);
+        await PublishAsync(Published(4, addresses: [new PostAddressRef(null, "/news/p4")]) with { Languages = ["ar"] });
+
+        (await ReadAsync(s => s.PagesAsync([4], Ct))).Select(p => p.Culture).ShouldBe(["en", "ar"], ignoreOrder: true);
+        await using var context = _database.For("acme");
+        var related = await new IndexedRelatedPosts(new LinkGraphStore(context)).RelatedAsync(
+            new RelatedPostsQuery(null, ["q85"], [], [], null, 5, "en"), Ct);
+        related.Single().Title.ShouldBe("Cairo");
+    }
+
     /// <summary>Content's public post and its rendered pages, per post.</summary>
     private sealed class FakeContent : IPublishedPostSource
     {
         private readonly Dictionary<string, (JsonElement Post, Dictionary<string, string> Pages)> _posts = [];
+        private readonly Dictionary<string, string> _own = [];
 
         public void Add(int id, string[]? concepts = null, bool cornerstone = false, params (string Culture, string Html)[] pages)
         {
@@ -191,18 +210,26 @@ public sealed class LinkGraphTests : IDisposable
                 publicId = $"p{id}",
                 document = new { content = new { headline = $"Post {id}", cornerstone } },
                 concepts = (concepts ?? []).Select(c => new { id = c, slug = c, labels = Array.Empty<object>(), sameAs = Array.Empty<string>(), from = new[] { "keywords" } }),
-                servedLanguages = pages.Select(p => p.Culture)
+                // As Content answers: the translations only (the first page is the post's own language), nothing served
+                // from another language.
+                languages = pages.Skip(1).Select(p => p.Culture),
+                servedLanguages = Array.Empty<string>()
             });
             _posts[$"p{id}"] = (post, pages.ToDictionary(p => p.Culture, p => p.Html));
+            _own[$"p{id}"] = pages.Length > 0 ? pages[0].Culture : "en";
         }
 
         public Task<JsonElement?> PostAsync(string publicId, CancellationToken ct) =>
             Task.FromResult(_posts.TryGetValue(publicId, out var p) ? p.Post : (JsonElement?)null);
 
-        public Task<PublishedPage?> PageAsync(string publicId, string? culture, CancellationToken ct) =>
-            Task.FromResult(_posts.TryGetValue(publicId, out var p) && p.Pages.TryGetValue(culture ?? "en", out var html)
+        /// <summary>The page in a language; none asked: the post's own, with its language (Content's <c>Content-Language</c>).</summary>
+        public Task<PublishedPage?> PageAsync(string publicId, string? culture, CancellationToken ct)
+        {
+            culture ??= _own.GetValueOrDefault(publicId, "en");
+            return Task.FromResult(_posts.TryGetValue(publicId, out var p) && p.Pages.TryGetValue(culture, out var html)
                 ? new PublishedPage(html, culture)
                 : null);
+        }
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
