@@ -30,8 +30,9 @@ Status: **proposal**, for review. Nothing here is built yet. It goes with the di
 | **Checks** on a post and its rendered page, and the rules other modules add | The renderer (`DynamicFields.Rendering`): applies the roles, writes the page's head |
 | **Keyword links** (`Seo.Linking`, a library the renderer calls) | Content: the post, its `seo` values, its addresses, publishing |
 | **Sitemaps** (with Google News and images) and **robots.txt** | Site: pages of posts; it forwards the SEO paths to this module |
-| **Redirects**: automatic when an address changes, and ones editors add | Keywords and Taxonomies: concepts, labels, slugs, `sameAs` |
-| **IndexNow** pings on publish, change and takedown | |
+| **Manual redirects**: ones editors add, for paths that aren't posts | Content: address history and the 301 / 410 of posts (automatic redirects) |
+| **IndexNow** pings on publish, change and takedown | Keywords and Taxonomies: concepts, labels, slugs, `sameAs` |
+| A **publish check** provider (the platform's `IPublishCheck`) | Content: asking every provider before publishing, and the override |
 
 Without Module.Seo installed, nothing is checked or blocked, and Site keeps serving its own sitemap, robots.txt and
 301s as it does today.
@@ -51,7 +52,20 @@ tenant chosen by the host name as today:
 | `/sitemap.xml`, `/sitemap-*.xml` | The sitemap index and its parts |
 | `/sitemap-news.xml` | The Google News sitemap |
 | `/{indexnow-key}.txt` | The IndexNow key |
-| any path Site has no post for | A redirect (301, 302, 410) if one matches; else Site answers 404 |
+
+Manual redirects don't need a call per request: Site keeps the tenant's manual redirects in its cache (refreshed on
+`seo.redirects-changed.v1`) and applies them to paths it has no post for, so bot scans of unknown paths never reach
+Module.Seo.
+
+## Hosts
+
+A tenant may have several site host names. One is the **primary host** (per tenant, or per language when languages
+have their own host), set in the policy:
+
+- canonical URLs, sitemaps, `hreflang` and IndexNow use only the primary host;
+- requests on the other hosts get a **301** to the same path on the primary host (Site does it, from the policy in its
+  cache);
+- without a primary host set, the tenant's first host is primary.
 
 ## The SEO policy
 
@@ -63,14 +77,19 @@ One per tenant, edited on the policy page (permission `seo.policy`).
 - **Robots**: paths to keep out, crawlers to treat apart (for example AI crawlers), extra lines.
 - **Sitemaps**: post prefixes to leave out, a Google News sitemap on or off (and the publication name per language),
   image entries on or off.
-- **Redirects**: keep automatic redirects for N years (default: always); 410 or 404 for posts taken down.
+- **Hosts**: the primary host (per tenant, or per language).
+- **IndexNow**: on or off (off by default on-premises, which needs outbound internet for it).
 
 Changes are versioned (who and when), so a check names the policy version it used.
 
 ## Checks
 
-`POST /api/seo/check` takes a post (public id or id, version, culture) and, optionally, its rendered page. Content's SEO
-panel, the ContentDesigner studio and Content's publish step call it. It answers findings:
+`POST /api/seo/check` takes a post (id, version, culture). Content's SEO panel and the ContentDesigner studio call it;
+Content's publish step reaches it through the publish check contract.
+
+**Module.Seo renders the page itself** with `DynamicFields.Rendering`, in the site's order (the post's own design,
+its kind's template, the kind's Full display, the starter layout), drafts included when the caller may see them. So
+callers send no HTML, and the page rules see what readers would get. It answers findings:
 
 ```json
 {
@@ -99,7 +118,7 @@ panel, the ContentDesigner studio and Content's publish step call it. It answers
 | Body text under N words | Warning |
 | A link whose text is empty or only "here" / "more" | Warning |
 | A translation without its own headline and description | Warning |
-| The page has more or fewer than one `<h1>`, or skipped heading levels (only with a rendered page) | Warning |
+| The page has more or fewer than one `<h1>`, or skipped heading levels | Warning |
 | `noindex` on a post in a news section | Warning |
 
 ### Rules from other modules
@@ -116,16 +135,28 @@ is shown as unavailable and skipped.
 
 ## Publishing and the check
 
-Content's publish step asks Module.Seo before it publishes a version:
+Content doesn't know Module.Seo. The platform gets a **publish check contract**, which any module can provide:
 
-1. A **stored check** of this exact post version and the current policy version is used if there is one.
-2. Otherwise it calls `POST /api/seo/check`. A finding at "blocks" stops publishing and is shown on the desk.
-3. If Module.Seo is installed but **doesn't answer**, publishing **waits** and says why. A member with
-   **`seo.override`** (the desk) may publish anyway; the post is checked as soon as Module.Seo answers, and the
-   override is recorded.
+```csharp
+public interface IPublishCheck
+{
+    string Key { get; }                       // "seo", "ai.readability", "legal", ...
+    Task<PublishCheckResult> CheckAsync(PublishCheckRequest request, CancellationToken ct);
+}
+// PublishCheckRequest: tenant, post id, version, cultures. PublishCheckResult: passed, findings (level, message, where).
+```
+
+Providers are found the way the platform finds other module contributions (in process, or over HTTP for a module
+in another service). Before publishing a version, Content's publish step asks every provider:
+
+1. Module.Seo answers from a **stored check** of this exact post version and policy version when it has one;
+   otherwise it checks now. A finding at "blocks" stops publishing and is shown on the desk.
+2. If a provider **doesn't answer**, publishing **waits** and says which check is missing.
+3. Content owns the override: a member with **`content.publish-override`** (the desk) may publish anyway. The
+   override is recorded with the missing or failed checks, and Module.Seo checks the post as soon as it can.
 
 Checks are stored per post version, culture and policy version, so the SEO panel and the publish step don't repeat
-work.
+work. Module.Ai or a legal review can later add their own providers the same way.
 
 ## A post's SEO values
 
@@ -165,10 +196,11 @@ the post (Content's public post carries them).
 Module.Seo keeps its own **index of published addresses**, fed by Content's events (published, address changed, taken
 down) and checked against Content's public API on a schedule:
 
-- `/sitemap.xml`: an index of parts of up to 10,000 addresses each (by month of publishing), with `lastmod`,
-  `hreflang` alternates (and `x-default`) and, when on, the lead image (`image:image`).
-- `/sitemap-news.xml`: posts published in the last 48 hours (at most 1,000), with the publication's name and language,
-  for Google News.
+- `/sitemap.xml`: an index of parts by month of publishing (a month above 50,000 addresses, Google's limit, is split),
+  on the primary host, with `lastmod`, `hreflang` alternates (and `x-default`) and, when on, the lead image
+  (`image:image`).
+- `/sitemap-news.xml`: posts published in the last 48 hours (at most 1,000), with the tenant's publication name (from
+  the tenant, translated) and the post's language, for Google News.
 - Posts with `noindex`, a `canonical` elsewhere, or a left-out prefix are not listed.
 - `/robots.txt`: from the policy, naming the sitemaps.
 
@@ -176,17 +208,18 @@ Site's own sitemap and robots.txt stay as the fallback when Module.Seo isn't ins
 
 ## Redirects
 
-- **Automatic**: when Content changes a post's address, Module.Seo adds a 301 from the old address to the new one, and
-  keeps chains short (A → B → C becomes A → C).
-- **Taken down**: 410 (or 404, by the policy) for a post's addresses.
-- **Manual**: editors with `seo.redirects` add, change and remove redirects (from, to, 301 or 302, until when), with
-  a check against loops.
-- Site asks Module.Seo only for paths it has no post for, so redirects never hide a live post.
+- **Posts' own redirects stay in Content**: its address history, and Site's 301 when an address moved and 410 when a
+  post is taken down, as today. One source, so they can't disagree.
+- **Manual redirects** are Module.Seo's: editors with `seo.redirects` add, change and remove them (from, to, 301 or
+  302, until when) for paths that aren't posts (old sites, campaigns, renamed sections).
+- On save, Module.Seo refuses loops, chains longer than one step (it offers to point straight at the end), and a
+  "from" that is a live post's address.
+- Site applies them from its cache only to paths it has no post for, so a manual redirect never hides a live post.
 
 ## IndexNow
 
-On publish, change and takedown, Module.Seo pings IndexNow for the post's addresses on each of the tenant's site hosts
-(batched, at most once a minute per host). The key is per tenant and served at `/{key}.txt` on the site hosts. Pings
+When the policy turns it on, Module.Seo pings IndexNow on publish, change and takedown for the post's addresses on
+the primary host (batched, at most once a minute). The key is per tenant and served at `/{key}.txt` on the site hosts. Pings
 are logged, and failures retried a few times.
 
 ## The cloud Readers service
@@ -205,12 +238,14 @@ hosts. The details belong to the Readers service's own design.
 | `GET /checks/{postId}` | The post's stored checks | the right to read the post |
 | `GET /redirects`, `POST`, `PUT /{id}`, `DELETE /{id}` | Manual redirects | `seo.redirects` |
 | `GET /rules` | The rules that exist (built-in and added) | any member |
-| `GET /web/{path}` | Robots, sitemaps, IndexNow key, redirects, for Site | anonymous, tenant from the host |
+| `GET /web/{path}` | Robots, sitemaps, IndexNow key, for Site | anonymous, tenant from the host |
+| `GET /web/redirects`, `GET /web/hosts` | Manual redirects and the primary host, for Site's cache | anonymous, tenant from the host |
 
 Consumed: Content's post published, address changed and taken down events; Keywords' concept changed (for linking
-caches). Raised: `seo.check-completed.v1`, `seo.policy-changed.v1` (renderers and Module.Readers refresh).
+caches). Raised: `seo.check-completed.v1`, `seo.policy-changed.v1` (renderers and Module.Readers refresh),
+`seo.redirects-changed.v1` (Site refreshes its cache).
 
-Permissions: `seo.policy`, `seo.redirects`, `seo.override`.
+Permissions: `seo.policy`, `seo.redirects`. The publish override is Content's (`content.publish-override`).
 
 ## Screens
 
@@ -227,14 +262,15 @@ Permissions: `seo.policy`, `seo.redirects`, `seo.override`.
 | `policies` | The tenant's policy, versioned (JSON plus who and when) |
 | `checks` | Post id, version, culture, policy version, passed, findings (JSON), when |
 | `addresses` | Published addresses: post id, culture, path, `lastmod`, alternates, news flag, image, excluded |
-| `redirects` | From, to, status, automatic or manual, until, who |
+| `redirects` | Manual redirects: from, to, status, until, who |
 | `indexnow_pings` | Host, addresses, when, answer |
 
 ## Phases
 
-1. Policy, built-in checks, the SEO panel and the publish gate.
+1. The platform's `IPublishCheck` contract and Content's use of it (with `content.publish-override`); then the
+   policy, built-in checks (rendering with `DynamicFields.Rendering`) and the SEO panel.
 2. Keyword links (`Seo.Linking`) in the renderer and Site's default template.
-3. Sitemaps, robots.txt and redirects served through Site; Site's own become the fallback.
+3. Sitemaps and robots.txt served through Site (Site's own become the fallback), the primary host, manual redirects.
 4. IndexNow.
 5. Export to the cloud Readers service.
 
