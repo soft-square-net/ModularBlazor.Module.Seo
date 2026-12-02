@@ -11,6 +11,8 @@ using soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Links;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Suggestions;
+using soft.square.net.WebApi.Contracts.Keywords;
 
 namespace soft.square.net.WebApi.Modules.Seo.Web.Configurations;
 
@@ -48,6 +50,16 @@ public static class ServiceConfigs
         services.AddScoped<PostIndexer>();
         foreach (var pattern in SeoEvents.Subscriptions)
             services.AddIntegrationHandler<PostIndexHandler>(pattern);
+
+        // Wave 7b: the keyword suggestions. The cheap sources are this module's providers of the platform's
+        // IKeywordSuggester (declared in the manifest); the service asks every module's through the host's
+        // IKeywordSuggesters, merges and keeps the answers.
+        services.AddScoped<SuggestionInputs>();
+        services.AddScoped<ConceptNames>();
+        services.AddScoped<IKeywordSuggester, TextMatchSuggester>();
+        services.AddScoped<IKeywordSuggester, UsedTogetherSuggester>();
+        services.AddScoped<IKeywordSuggester, SectionSuggester>();
+        services.AddScoped<KeywordSuggestionService>();
 
         services.AddMediatorSourceGen();
         return services;

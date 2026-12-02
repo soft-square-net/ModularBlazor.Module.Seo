@@ -257,6 +257,72 @@
         }
       }
     },
+    "/api/seo/links/suggest": {
+      "get": {
+        "tags": [
+          "Links"
+        ],
+        "summary": "Posts to link to from a post: cornerstones first, then shared concepts, title match, newest.",
+        "operationId": "Seo_SuggestLinks",
+        "parameters": [
+          {
+            "name": "post",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "concept",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "culture",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LinkSuggestionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/seo/links/{postId}": {
       "get": {
         "tags": [
@@ -477,6 +543,207 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/seo/suggestions/{postId}": {
+      "get": {
+        "tags": [
+          "Suggestions"
+        ],
+        "summary": "The keyword suggestions of a post: concepts it should carry, with reasons.",
+        "operationId": "Seo_GetSuggestions",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "culture",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostSuggestionsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/suggestions/{postId}/ai": {
+      "post": {
+        "tags": [
+          "Suggestions"
+        ],
+        "summary": "Ask every keyword source, the on-request ones (AI) too.",
+        "operationId": "Seo_AskSuggestions",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "culture",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostSuggestionsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/suggestions/{postId}/dismiss": {
+      "post": {
+        "tags": [
+          "Suggestions"
+        ],
+        "summary": "Dismiss a keyword suggestion on a post.",
+        "operationId": "Seo_DismissSuggestion",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionDismissal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DismissedDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Suggestions"
+        ],
+        "summary": "Undo a dismissal: the suggestion may come back.",
+        "operationId": "Seo_RestoreSuggestion",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "conceptId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/seo/reports/orphans": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Published posts nothing links to, newest first, with posts that could link to each.",
+        "operationId": "Seo_OrphanReport",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          },
+          {
+            "name": "culture",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrphanReportDto"
+                }
+              }
+            }
           }
         }
       }
@@ -704,6 +971,25 @@
           }
         }
       },
+      "ConceptValue": {
+        "required": [
+          "key",
+          "fits",
+          "multiple"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "fits": {
+            "type": "string"
+          },
+          "multiple": {
+            "type": "boolean"
+          }
+        }
+      },
       "CornerstoneDto": {
         "required": [
           "postId",
@@ -782,6 +1068,72 @@
           }
         }
       },
+      "CouldLinkDto": {
+        "required": [
+          "postId",
+          "publicId",
+          "title",
+          "path",
+          "shared"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publicId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shared": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DismissedDto": {
+        "required": [
+          "key",
+          "conceptId",
+          "name",
+          "by",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "conceptId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "by": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "LimitDefinition": {
         "required": [
           "key",
@@ -831,6 +1183,129 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "LinkSuggestionDto": {
+        "required": [
+          "postId",
+          "publicId",
+          "title",
+          "path",
+          "publishedAt",
+          "cornerstone",
+          "shared",
+          "titleMatch",
+          "reasons"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publicId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cornerstone": {
+            "type": "boolean"
+          },
+          "shared": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "titleMatch": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OrphanDto": {
+        "required": [
+          "postId",
+          "publicId",
+          "title",
+          "path",
+          "publishedAt",
+          "cornerstone",
+          "couldLinkHere"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "publicId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "path": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cornerstone": {
+            "type": "boolean"
+          },
+          "couldLinkHere": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouldLinkDto"
+            }
+          }
+        }
+      },
+      "OrphanReportDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrphanDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -1130,6 +1605,59 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PostLinkDto"
+            }
+          }
+        }
+      },
+      "PostSuggestionsDto": {
+        "required": [
+          "postId",
+          "version",
+          "culture",
+          "computedAt",
+          "suggestions",
+          "values",
+          "dismissed",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "culture": {
+            "type": "string"
+          },
+          "computedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionDto"
+            }
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConceptValue"
+            }
+          },
+          "dismissed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DismissedDto"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionSourceDto"
             }
           }
         }
@@ -1492,6 +2020,123 @@
           "blocks"
         ],
         "type": "string"
+      },
+      "SuggestionDismissal": {
+        "required": [
+          "conceptId",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "conceptId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SuggestionDto": {
+        "required": [
+          "conceptId",
+          "name",
+          "type",
+          "score",
+          "reasons",
+          "fits",
+          "value",
+          "sources",
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "conceptId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fits": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "key": {
+            "type": "string"
+          },
+          "isNew": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SuggestionSourceDto": {
+        "required": [
+          "module",
+          "key",
+          "answered",
+          "count",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "module": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "answered": {
+            "type": "boolean"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -1538,6 +2183,12 @@
     },
     {
       "name": "Cornerstones"
+    },
+    {
+      "name": "Suggestions"
+    },
+    {
+      "name": "Reports"
     }
   ]
 }

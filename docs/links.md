@@ -105,6 +105,8 @@ nothing to list, and keyword links never enter it.
 | `PUT /api/seo/cornerstones/{postId}` | `seo.cornerstones` | mark (body: `{ "note": "…" }`) |
 | `DELETE /api/seo/cornerstones/{postId}` | `seo.cornerstones` | unmark |
 
+Link suggestions (`GET /api/seo/links/suggest`) and the orphan report are in [suggestions.md](suggestions.md).
+
 ## What other repos still wire
 
 - **Content**: reference `Seo.Linking.Rendering`, call `AddSeoRendering()` and `AddSeoRelatedPosts(...)`, fill

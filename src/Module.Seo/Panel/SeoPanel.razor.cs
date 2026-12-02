@@ -307,6 +307,7 @@ public partial class SeoPanel
             _checking = false;
             StateHasChanged();
         }
+        await LoadSuggestionsAsync();
     }
 
     private Task ValidateAsync() => RunCheckAsync();

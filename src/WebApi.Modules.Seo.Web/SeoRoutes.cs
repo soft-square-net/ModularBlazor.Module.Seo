@@ -3,6 +3,7 @@ using Checks = soft.square.net.WebApi.Modules.Seo.Web.Checks;
 using Links = soft.square.net.WebApi.Modules.Seo.Web.Links;
 using Policy = soft.square.net.WebApi.Modules.Seo.Web.Policy;
 using Rules = soft.square.net.WebApi.Modules.Seo.Web.Rules;
+using Suggestions = soft.square.net.WebApi.Modules.Seo.Web.Suggestions;
 
 namespace soft.square.net.WebApi.Modules.Seo.Web;
 
@@ -32,6 +33,7 @@ public sealed class SeoRoutes : ICarterModule
 
         // Wave 6c: the link graph, related posts (anonymous: seo.related on public pages) and cornerstones.
         var links = app.MapGroup("/links").WithTags("Links").AddEndpointFilter<SeoProblemsFilter>();
+        Links.SuggestLinks.Map(links); // before /{postId:int}, for the reader of this table (the routes do not clash)
         Links.GetPostLinks.Map(links);
 
         var related = app.MapGroup("/related").WithTags("Links").AddEndpointFilter<SeoProblemsFilter>();
@@ -41,5 +43,15 @@ public sealed class SeoRoutes : ICarterModule
         Links.ListCornerstones.Map(cornerstones);
         Links.MarkCornerstone.Map(cornerstones);
         Links.UnmarkCornerstone.Map(cornerstones);
+
+        // Wave 7b: keyword suggestions (merged from every IKeywordSuggester), dismissals, and the orphan report.
+        var suggestions = app.MapGroup("/suggestions").WithTags("Suggestions").AddEndpointFilter<SeoProblemsFilter>();
+        Suggestions.Get.Map(suggestions);
+        Suggestions.Ask.Map(suggestions);
+        Suggestions.Dismiss.Map(suggestions);
+        Suggestions.Restore.Map(suggestions);
+
+        var reports = app.MapGroup("/reports").WithTags("Reports").AddEndpointFilter<SeoProblemsFilter>();
+        Links.Orphans.Map(reports);
     }
 }

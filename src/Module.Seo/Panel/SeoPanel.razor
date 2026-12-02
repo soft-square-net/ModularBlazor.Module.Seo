@@ -106,6 +106,67 @@
     }
   </details>
 
+  @* ---- Keyword suggestions (wave 7b) ---- *@
+  @if (_view is not null && (_suggestions is not null || _suggestionsError is not null))
+  {
+    <details class="seo-panel-section seo-suggestions" open>
+      <summary class="mud-typography mud-typography-subtitle2">@L["Suggested keywords"]</summary>
+      @if (_suggestionsError is not null)
+      {
+        <p class="mud-typography mud-typography-body2 seo-alert seo-error" role="alert">@_suggestionsError</p>
+      }
+      else if (_suggestions is { } suggested)
+      {
+        @if (suggested.Suggestions.Count == 0)
+        {
+          <p class="mud-typography mud-typography-body2 seo-muted">@L["No suggestions: the post already carries what its text and similar posts name."]</p>
+        }
+        @foreach (var group in SuggestionGroups())
+        {
+          <h4 class="mud-typography mud-typography-caption seo-suggestion-group">@ValueLabel(group.Key)</h4>
+          <ul class="seo-suggestion-list">
+            @foreach (var s in group)
+            {
+              <li class="seo-suggestion" title="@string.Join(" · ", s.Reasons)">
+                <div class="seo-suggestion-head">
+                  <span class="seo-suggestion-name" dir="auto">@s.Name</span>
+                  @if (s.ConceptId is null)
+                  {
+                    <span class="seo-chip">@L["new"]</span>
+                  }
+                  <span class="seo-muted seo-small">@ScoreText(s.Score)</span>
+                </div>
+                <div class="seo-small seo-muted" dir="auto">@string.Join(" · ", s.Reasons)</div>
+                <div class="seo-row-actions">
+                  @if (CanAdd(s))
+                  {
+                    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small"
+                            @onclick="() => AddSuggestionAsync(s)">@L["Add"]</button>
+                  }
+                  @if (CanDismiss)
+                  {
+                    <button type="button" class="mud-button-root mud-button-text mud-button-small"
+                            @onclick="() => DismissSuggestionAsync(s)">@L["Dismiss"]</button>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        }
+        @if (suggested.Suggestions.Any(s => s.ConceptId is not null) && _view is not null && (!_view.IsOriginal || _form.IsDirty || HostHasChanges))
+        {
+          <p class="mud-typography mud-typography-caption seo-muted">
+            @(_view.IsOriginal ? L["Save your changes first to add a suggestion here."] : L["Keywords are the same in every language: add them in {0}.", Texts.LanguageName(_post!.OriginalLanguage)])
+          </p>
+        }
+        @if (suggested.Sources.Where(x => !x.Answered).ToList() is { Count: > 0 } silent)
+        {
+          <p class="mud-typography mud-typography-caption seo-muted">@L["Not answering: {0}", string.Join(", ", silent.Select(x => x.Key))]</p>
+        }
+      }
+    </details>
+  }
+
   @if (_view is not null)
   {
     var title = SearchPreview.Title(Effective(SeoKeys.SeoTitle) ?? _view.Headline, _limits.TitlePixels);

@@ -32,6 +32,16 @@
     <PackageReference Include="soft.square.net.Content.Contracts" Version="$(ContentContractsVersion)" />
   </ItemGroup>
 
+  <!--
+    Seo.Linking's matching, compiled in (internal here, so nothing clashes with the package's): the keyword suggestions
+    count labels in a post's text exactly as the keyword linker matches them (wave 7b). Built into this assembly rather
+    than taken from the package, so the module does not wait for a Seo.Linking release.
+  -->
+  <ItemGroup>
+    <Compile Include="..\Seo.Linking\TextMatcher.cs" Link="Suggestions\Linking\TextMatcher.cs" />
+    <Compile Include="..\Seo.Linking\LabelIndex.cs" Link="Suggestions\Linking\LabelIndex.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\WebApi.Modules.Seo.Core\WebApi.Modules.Seo.Core.csproj" />
     <ProjectReference Include="..\Seo.Linking.Rendering\Seo.Linking.Rendering.csproj" />

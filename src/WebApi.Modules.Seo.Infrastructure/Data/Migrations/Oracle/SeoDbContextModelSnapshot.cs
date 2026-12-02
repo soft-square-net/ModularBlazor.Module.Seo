@@ -425,6 +425,91 @@ namespace soft.square.net.WebApi.Modules.Seo.Infrastructure.Data.Migrations.Orac
                     b.ToTable("seo_policies", (string)null);
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Seo.Core.Suggestions.DismissedSuggestion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("DismissedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("DismissedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<int>("PostId")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "PostId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("seo_suggestion_dismissals", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Seo.Core.Suggestions.StoredSuggestions", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Answers")
+                        .IsRequired()
+                        .HasColumnType("NCLOB");
+
+                    b.Property<DateTimeOffset>("ComputedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("Culture")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .HasColumnType("NVARCHAR2(35)");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("NVARCHAR2(8)");
+
+                    b.Property<int>("PostId")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "PostId", "Culture", "Language")
+                        .IsUnique();
+
+                    b.ToTable("seo_suggestions", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate.PolicyVersion", b =>
                 {
                     b.HasOne("soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate.SeoPolicy", null)

@@ -92,6 +92,32 @@ public sealed class LinkGraphStore(SeoDbContext db) : ILinkGraphStore
             .OrderByDescending(p => p.PublishedAt).ThenByDescending(p => p.PostId).Take(take).Select(p => p.PostId).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<int>> PostsInSectionAsync(string section, int take, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(section)) return [];
+        var s = section.Trim();
+        return await db.IndexedPosts.AsNoTracking().Where(p => p.Section == s)
+            .OrderByDescending(p => p.PublishedAt).ThenByDescending(p => p.PostId).Take(take).Select(p => p.PostId).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<int>> PostsTitledAsync(string text, int take, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return [];
+        var t = text.Trim();
+        var titled = db.IndexedPages.Where(p => p.Title.Contains(t)).Select(p => p.PostId).Distinct();
+        return await db.IndexedPosts.AsNoTracking().Where(p => titled.Contains(p.PostId))
+            .OrderByDescending(p => p.PublishedAt).ThenByDescending(p => p.PostId).Take(take).Select(p => p.PostId).ToListAsync(ct);
+    }
+
+    public async Task<(IReadOnlyList<IndexedPost> Posts, int Total)> OrphansAsync(int skip, int take, CancellationToken ct)
+    {
+        var orphans = db.IndexedPosts.AsNoTracking()
+            .Where(p => !db.Links.Any(l => l.TargetPostId == p.PostId && l.PostId != p.PostId));
+        var total = await orphans.CountAsync(ct);
+        var page = await orphans.OrderByDescending(p => p.PublishedAt).ThenByDescending(p => p.PostId).Skip(skip).Take(take).ToListAsync(ct);
+        return (page, total);
+    }
+
     public Task<Cornerstone?> CornerstoneAsync(int postId, CancellationToken ct) =>
         db.Cornerstones.FirstOrDefaultAsync(c => c.PostId == postId, ct);
 

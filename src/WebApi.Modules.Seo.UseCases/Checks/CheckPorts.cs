@@ -20,6 +20,8 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 /// <c>{urlPrefix}/{year}/{month}/{day}/{publicId}</c>); null from a Content without patterns, whose addresses all end
 /// with the slug.
 /// </param>
+/// <param name="PrimaryCategoryId">Its section (Content's primary category), for the "section" keyword suggestions.</param>
+/// <param name="Actions">What the caller may do with it now (Content's <c>actions</c>); null from a Content that does not say.</param>
 public sealed record SourcePost(
     int Id,
     string PostKind,
@@ -28,8 +30,13 @@ public sealed record SourcePost(
     SourceDocument Document,
     IReadOnlyList<SourceTranslation>? Translations,
     IReadOnlyDictionary<string, string>? Slugs,
-    string? UrlPattern = null)
+    string? UrlPattern = null,
+    string? PrimaryCategoryId = null,
+    SourceActions? Actions = null)
 {
+    /// <summary>The caller may change the post's values or its translations (dismissing a suggestion on it needs as much).</summary>
+    public bool CallerMayEdit => Actions is null || Actions.EditValues || Actions.Translate;
+
     /// <summary>
     /// Whether the post's address ends with its slug. A kind whose pattern ends with the public id (dated news) has no slug
     /// in its address, so the slug rules have nothing to say about it.
@@ -37,6 +44,9 @@ public sealed record SourcePost(
     public bool AddressUsesSlug =>
         UrlPattern is not { Length: > 0 } pattern || pattern.Trim().TrimEnd('/').EndsWith("{slug}", StringComparison.Ordinal);
 }
+
+/// <summary>What the caller may do with a post now (the part of Content's <c>actions</c> Module.Seo reads).</summary>
+public sealed record SourceActions(bool EditValues, bool Translate);
 
 /// <summary>A post's document: the root field (its schema id and version), values, style and blocks.</summary>
 public sealed record SourceDocument(string SchemaId, int SchemaVersion, JsonElement Content, JsonElement Style, IReadOnlyList<SourceNode>? Children)

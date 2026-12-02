@@ -17,6 +17,7 @@ public static class BuiltInPageRules
         new OpenGraphSet(), new XSet(),
         new BodyMinWords(), new SubheadingGap(), new ParagraphLength(),
         new SlugLength(),
+        new StrongMatchMissing(),
         new TranslationComplete(),
         new HeadingStructure()
     ];

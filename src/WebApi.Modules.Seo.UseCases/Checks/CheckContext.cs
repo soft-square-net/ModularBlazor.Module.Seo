@@ -28,6 +28,18 @@ public sealed class CheckContext(PostLanguage post, RenderField rootField, IRend
     /// <summary>What a rule could not see (in English, for support): the check's <c>notes</c>.</summary>
     public ICollection<string> Notes { get; } = new SortedSet<string>(StringComparer.Ordinal);
 
+    /// <summary>The concepts the post's Keyword values name, each with the values naming it.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Named { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+
+    /// <summary>The keyword suggestions the editor dismissed on this post (concept ids, and <c>name:</c> keys).</summary>
+    public IReadOnlySet<string> Dismissed { get; init; } = new HashSet<string>();
+
+    /// <summary>
+    /// The tenant's concepts the page's text names (wave 7b, <see cref="Suggestions.ConceptMatcher"/>), strongest first;
+    /// null when they were not looked up (the rule is off, or Keywords did not answer).
+    /// </summary>
+    public IReadOnlyList<Suggestions.ConceptMatch>? Matches { get; set; }
+
     public string Culture => Post.Culture;
     public string PostKind => Post.Post.PostKind;
 
