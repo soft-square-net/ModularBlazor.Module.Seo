@@ -23,7 +23,9 @@ public class FormTests
             rules = Core.StarterPolicy.Create().Rules,
             profiles = new Dictionary<string, Core.PublicationProfile>(),
             newRules = Array.Empty<string>(),
-            unavailableRules = Array.Empty<string>()
+            unavailableRules = Array.Empty<string>(),
+            linking = Core.StarterPolicy.Create().Linking,
+            linkingIsNew = false
         }, Web), Web)!;
 
     [Fact]

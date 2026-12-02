@@ -265,5 +265,17 @@
   "Lead image": "الصورة الرئيسية",
   "Lead image alternative text": "النص البديل للصورة الرئيسية",
   "Address (slug)": "العنوان في الرابط (slug)",
-  "the block": "الكتلة"
+  "the block": "الكتلة",
+  "Keyword links": "روابط الكلمات المفتاحية",
+  "The first mention of each of a post's keywords in its body links to the keyword's tag page, or to its page elsewhere while the site has no tag pages. Never in headings, links, quotations, captions or code. A post can turn them off for itself.": "أول ذكر لكل كلمة مفتاحية في متن المنشور يصبح رابطًا إلى صفحة الوسم الخاصة بها، أو إلى صفحتها في موقع آخر ما دام الموقع بلا صفحات وسوم. لا تُضاف الروابط أبدًا في العناوين أو الروابط أو الاقتباسات أو تعليقات الصور أو الشيفرة. ويمكن إيقافها لمنشور بعينه.",
+  "New settings": "إعدادات جديدة",
+  "This version was saved before keyword links: these are the starter settings until you save.": "حُفظ هذا الإصدار قبل روابط الكلمات المفتاحية: هذه هي الإعدادات المبدئية إلى أن تحفظ.",
+  "Add keyword links": "أضف روابط الكلمات المفتاحية",
+  "Links per post": "عدد الروابط في المنشور",
+  "rel of links to other sites": "قيمة rel للروابط إلى مواقع أخرى",
+  "none": "لا شيء",
+  "Tag pages path": "مسار صفحات الوسوم",
+  "no tag pages yet": "لا صفحات وسوم بعد",
+  "Links per post counts the post's own links first. The tag pages path is like /tag: a keyword links to /tag/its-slug.": "يُحسب عدد الروابط بدءًا بروابط المنشور نفسه. مسار صفحات الوسوم مثل /tag: فترتبط الكلمة المفتاحية بالمسار /tag/معرّفها.",
+  "(site address)": "(عنوان الموقع)"
 }

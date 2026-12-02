@@ -179,7 +179,7 @@
             <div class="seo-card-image seo-card-noimage">@(card.ImageId is null ? L["No image"] : L["No public address for the image"])</div>
           }
           <div class="seo-card-text">
-            <div class="seo-card-host" dir="ltr">@(_profile?.PrimaryHost ?? "example.com")</div>
+            <div class="seo-card-host" dir="ltr">@SiteHost()</div>
             <div class="seo-card-title">@(card.Title.IsEmpty ? L["(no title)"] : card.Title.Shown)</div>
             <div class="seo-card-description">@card.Description.Shown</div>
           </div>

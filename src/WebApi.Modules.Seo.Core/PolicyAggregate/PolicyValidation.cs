@@ -87,7 +87,34 @@ public static class PolicyValidation
             profiles[lang] = Profile(profile, lang, problems);
         }
 
-        return (new PolicyDocument(rules, profiles), problems);
+        return (new PolicyDocument(rules, profiles, Linking(policy.Linking, problems)), problems);
+    }
+
+    /// <summary>The keyword link settings written the stored way: <c>rel</c> words in lower case and once each, the tag prefix as a path without a trailing <c>/</c>.</summary>
+    private static LinkingSettings? Linking(LinkingSettings? linking, List<string> problems)
+    {
+        if (linking is null) return null;
+        if (linking.MaxLinks is < 0 or > LinkingSettings.MaxLinksLimit)
+            problems.Add($"Keyword links: links per post is {linking.MaxLinks}; it must be between 0 and {LinkingSettings.MaxLinksLimit}.");
+
+        var rel = new List<string>();
+        foreach (var word in (linking.Rel ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(w => w.ToLowerInvariant()))
+        {
+            if (!LinkingSettings.RelValues.Contains(word)) problems.Add($"Keyword links: '{word}' is not a rel value ({string.Join(", ", LinkingSettings.RelValues)}).");
+            else if (!rel.Contains(word)) rel.Add(word);
+        }
+
+        string? prefix = null;
+        if (PolicyText.Text(linking.TagPrefix) is { } text)
+        {
+            prefix = "/" + text.Trim('/');
+            if (prefix == "/")
+                problems.Add("Keyword links: the tag prefix can not be the site's root (tag pages would take posts' addresses); use a path like /tag.");
+            else if (prefix.Length > LinkingSettings.TagPrefixMaxLength || !IsSitePath(prefix) || prefix.Contains("//", StringComparison.Ordinal)
+                || prefix.IndexOfAny(['?', '#', ' ', '\\']) >= 0)
+                problems.Add($"Keyword links: the tag prefix '{linking.TagPrefix}' is not a path on the site (like /tag).");
+        }
+        return new LinkingSettings(linking.Enabled, linking.MaxLinks, rel.Count == 0 ? null : string.Join(' ', rel), prefix);
     }
 
     private static void CheckLevel(SeoLevel level, string rule, List<string> problems)

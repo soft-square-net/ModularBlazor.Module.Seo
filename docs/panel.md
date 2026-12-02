@@ -23,7 +23,7 @@ One column, narrow enough for a studio dock, in sections that fold:
 | --- | --- |
 | Bar | **Validate**; a summary chip ("Blocks publishing: 2 · Warnings: 1", "Ready to publish"); the language when the post has several |
 | Check results | Each finding with its level, message, fix and measure (`812 / 580 pixels`), blocks first, then in the catalog's order; a **Go to** link per finding that names a place; the post version and policy version checked; the rules not checked yet |
-| Search result | The publication's name (the publication profile), the address (`primary host › prefix › slug`), the title (SEO title, else headline) and the description, cut where a search result cuts them; a bar for each width against the policy's limit; the description's characters against its limits |
+| Search result | The publication's name (the publication profile), the address (`site host › prefix › slug`: the site's host as `GET /policy/resolve` names it, `siteHost`, from the publication profile or the tenant's host names; "(site address)" when none is known), the title (SEO title, else headline) and the description, cut where a search result cuts them; a bar for each width against the policy's limit; the description's characters against its limits |
 | SEO values | SEO title, description, canonical address, `noindex`. A text field lists the findings about it and is outlined in the worst level's colour |
 | Social cards | Open Graph and X tabs: a card preview with the fallbacks applied (which value the title and image come from), characters against the policy's limits, the set's title, description and image (picked with the platform's asset picker) |
 | Save | **Save SEO values** and **Discard changes**, only when the caller may edit the post now |

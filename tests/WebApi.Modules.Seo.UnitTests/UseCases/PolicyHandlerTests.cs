@@ -1,6 +1,7 @@
 using Ardalis.Specification;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.Seo.UseCases;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
@@ -17,6 +18,7 @@ public class PolicyHandlerTests
     private readonly IPolicyHistory _history = Substitute.For<IPolicyHistory>();
     private readonly IRuleCatalog _catalog = new BuiltInRuleCatalog();
     private readonly TestClock _clock = new();
+    private readonly ITenantContext _tenant = Substitute.For<ITenantContext>();
 
     public PolicyHandlerTests() => _access.UserId.Returns("user-1");
 
@@ -152,7 +154,7 @@ public class PolicyHandlerTests
     public async Task Resolving_gives_the_rules_and_the_profile_for_a_kind_and_language()
     {
         Stored(SeoPolicy.Create(WithProfiles("ar"), RuleCatalog.Find, "user-2", TestClock.Start, null));
-        var handler = new ResolvePolicyHandler(Reader, _catalog);
+        var handler = new ResolvePolicyHandler(Reader, _catalog, _tenant);
 
         var arabic = (await handler.Handle(new ResolvePolicyQuery("POST.News", "AR"), default)).Value;
         arabic.Version.ShouldBe(1);
@@ -164,6 +166,115 @@ public class PolicyHandlerTests
         (await handler.Handle(new ResolvePolicyQuery("post.news", "en"), default)).Value.Profile.ShouldBeNull();
         (await handler.Handle(new ResolvePolicyQuery("not a kind", null), default)).Status.ShouldBe(ResultStatus.Invalid);
         (await handler.Handle(new ResolvePolicyQuery(null, "english"), default)).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
+    public async Task Resolving_gives_the_keyword_link_settings()
+    {
+        var linking = new LinkingSettings(true, 4, "nofollow", "/tag");
+        Stored(SeoPolicy.Create(Starter with { Linking = linking }, RuleCatalog.Find, "user-2", TestClock.Start, null));
+        var resolved = (await new ResolvePolicyHandler(Reader, _catalog, _tenant).Handle(new ResolvePolicyQuery("post.news", "ar"), TestContext.Current.CancellationToken)).Value;
+        resolved.Linking.ShouldBe(linking);
+    }
+
+    [Fact]
+    public async Task A_version_without_keyword_link_settings_resolves_the_starter_ones()
+    {
+        Stored(null);
+        var resolved = (await new ResolvePolicyHandler(Reader, _catalog, _tenant).Handle(new ResolvePolicyQuery(null, null), TestContext.Current.CancellationToken)).Value;
+        resolved.Linking.ShouldBe(LinkingSettings.Starter);
+        resolved.SiteHost.ShouldBeNull();
+    }
+
+    private static PolicyDocument Hosts(params (string Language, string? Host)[] profiles) =>
+        Starter with { Profiles = profiles.ToDictionary(p => p.Language, p => new PublicationProfile(Name: "Daily", PrimaryHost: p.Host)) };
+
+    private static TenantInfo Tenant(params string[] hosts) => new("acme", "Acme", TenantStatus.Active, hosts, "", "");
+
+    [Fact]
+    public void The_site_host_is_the_profiles_in_the_posts_language()
+    {
+        ResolvePolicyHandler.SiteHost(Hosts(("en", "www.daily.com"), ("ar", "ar.daily.com")), "ar", Tenant("acme.localhost")).ShouldBe("ar.daily.com");
+        ResolvePolicyHandler.SiteHost(Hosts(("en", "WWW.Daily.com/")), "en", null).ShouldBe("www.daily.com");
+    }
+
+    [Fact]
+    public void Without_one_in_the_language_the_site_host_is_another_languages()
+    {
+        ResolvePolicyHandler.SiteHost(Hosts(("fr", null), ("en", "www.daily.com"), ("de", "de.daily.com")), "fr", Tenant("acme.localhost"))
+            .ShouldBe("de.daily.com"); // the first language with a host, by name
+        ResolvePolicyHandler.SiteHost(Hosts(("en", "www.daily.com")), null, null).ShouldBe("www.daily.com");
+    }
+
+    [Fact]
+    public void Without_a_profile_host_the_site_host_is_the_tenants()
+    {
+        ResolvePolicyHandler.SiteHost(Hosts(("ar", null)), "ar", Tenant("", "News.Acme.localhost", "acme.example")).ShouldBe("news.acme.localhost");
+        ResolvePolicyHandler.SiteHost(Starter, "ar", Tenant()).ShouldBeNull();
+        ResolvePolicyHandler.SiteHost(Starter, "ar", null).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Resolving_names_the_site_host()
+    {
+        _tenant.Tenant.Returns(Tenant("acme.localhost"));
+        Stored(SeoPolicy.Create(WithProfiles("ar"), RuleCatalog.Find, "user-2", TestClock.Start, null));
+        var resolved = (await new ResolvePolicyHandler(Reader, _catalog, _tenant).Handle(new ResolvePolicyQuery("post.news", "ar"), TestContext.Current.CancellationToken)).Value;
+        resolved.SiteHost.ShouldBe("acme.localhost");
+    }
+
+    [Fact]
+    public async Task A_save_without_keyword_link_settings_keeps_the_current_ones()
+    {
+        var linking = new LinkingSettings(false, 2, null, "/tag");
+        var policy = SeoPolicy.Create(Starter with { Linking = linking }, RuleCatalog.Find, "user-2", TestClock.Start, null);
+        Stored(policy);
+
+        var result = await Save.Handle(new SavePolicyCommand(1, WithProfiles("en") with { Linking = null }, "Profile"), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Linking.ShouldBe(linking);
+        result.Value.LinkingIsNew.ShouldBeFalse();
+        policy.Read().Linking.ShouldBe(linking);
+    }
+
+    [Fact]
+    public async Task A_save_with_keyword_link_settings_changes_them()
+    {
+        var policy = SeoPolicy.Create(Starter, RuleCatalog.Find, "user-2", TestClock.Start, null);
+        Stored(policy);
+
+        var result = await Save.Handle(new SavePolicyCommand(1, Starter with { Linking = new LinkingSettings(true, 3, "NoFollow", "tag/") }, null),
+            TestContext.Current.CancellationToken);
+
+        result.Value.Linking.ShouldBe(new LinkingSettings(true, 3, "nofollow", "/tag"));
+    }
+
+    [Fact]
+    public async Task A_save_with_wrong_keyword_link_settings_is_refused()
+    {
+        Stored(null);
+        var result = await Save.Handle(new SavePolicyCommand(0, Starter with { Linking = new LinkingSettings(true, 500) }, null),
+            TestContext.Current.CancellationToken);
+        result.Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
+    public async Task A_first_save_without_keyword_link_settings_takes_the_starter_ones()
+    {
+        Stored(null);
+        var result = await Save.Handle(new SavePolicyCommand(0, Starter with { Linking = null }, null), TestContext.Current.CancellationToken);
+        result.Value.Linking.ShouldBe(LinkingSettings.Starter);
+    }
+
+    [Fact]
+    public void A_version_saved_before_keyword_links_shows_the_starter_ones_as_new()
+    {
+        var old = new PolicySnapshot(2, false, "user-2", TestClock.Start, null, Starter with { Linking = null });
+        var dto = PolicyDto.From(old, _catalog);
+        dto.Linking.ShouldBe(LinkingSettings.Starter);
+        dto.LinkingIsNew.ShouldBeTrue();
+        PolicyDto.From(PolicyReader.Starter(_catalog), _catalog).LinkingIsNew.ShouldBeFalse();
     }
 
     [Fact]

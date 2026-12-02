@@ -12,6 +12,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi.Modules.Seo.Core\WebApi.Modules.Seo.Core.csproj" />
     <ProjectReference Include="..\..\src\WebApi.Modules.Seo.UseCases\WebApi.Modules.Seo.UseCases.csproj" />
+    <!-- The policy's starter keyword link settings are the library's. -->
+    <ProjectReference Include="..\..\src\Seo.Linking\Seo.Linking.csproj" />
   </ItemGroup>
 
 </Project>

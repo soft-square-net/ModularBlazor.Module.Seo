@@ -9,8 +9,12 @@ namespace soft.square.net.WebApi.Modules.Seo.Web.Policy;
 /// </summary>
 public sealed class Save : IEndpoint
 {
-    /// <summary>The request body: the whole policy (rules and profiles), the version it was based on, and an optional comment.</summary>
-    public sealed record PolicySave(int BasedOn, IReadOnlyList<RuleSetting> Rules, IReadOnlyDictionary<string, PublicationProfile>? Profiles, string? Comment);
+    /// <summary>
+    /// The request body: the whole policy (rules, profiles and keyword link settings), the version it was based on, and
+    /// an optional comment. Without <c>linking</c> the current version's keyword link settings are kept.
+    /// </summary>
+    public sealed record PolicySave(int BasedOn, IReadOnlyList<RuleSetting> Rules, IReadOnlyDictionary<string, PublicationProfile>? Profiles, string? Comment,
+        LinkingSettings? Linking = null);
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder policy) =>
         policy.MapPut("/", HandleAsync)
@@ -20,5 +24,5 @@ public sealed class Save : IEndpoint
 
     private static async Task<Results<Ok<PolicyDto>, ProblemHttpResult>> HandleAsync(PolicySave save, ISender sender, CancellationToken ct) =>
         (await sender.Send(new SavePolicyCommand(save.BasedOn,
-            new PolicyDocument(save.Rules ?? [], save.Profiles ?? new Dictionary<string, PublicationProfile>()), save.Comment), ct)).ToOkResult();
+            new PolicyDocument(save.Rules ?? [], save.Profiles ?? new Dictionary<string, PublicationProfile>(), save.Linking), save.Comment), ct)).ToOkResult();
 }

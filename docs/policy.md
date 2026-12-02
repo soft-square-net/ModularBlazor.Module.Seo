@@ -12,6 +12,7 @@ and screens. The checks that use them come in wave 3a, the editors' SEO panel in
 - [The starter policy](#the-starter-policy)
 - [Resolving a rule for a post](#resolving-a-rule-for-a-post)
 - [The publication profile](#the-publication-profile)
+- [Keyword links](#keyword-links)
 - [Versions](#versions)
 - [API](#api)
 - [Event](#event)
@@ -92,6 +93,28 @@ address or a path on the site), the X handle (stored with its `@`) and the Googl
 
 The profile is part of the policy document, so it is versioned with the rules and a check names one version for both.
 
+## Keyword links
+
+Wave 5d. The document's `linking` section (`LinkingSettings`, Core) says how `Seo.Linking` links a post's concepts in
+its body ([linking.md](linking.md)):
+
+| Setting | JSON | Starter | What |
+| --- | --- | --- | --- |
+| On | `enabled` | yes | Off: no keyword links on any post (a post can also turn them off for itself, `keywordLinks`) |
+| Links per post | `maxLinks` | 10 | 0 to 100; the post's own links count first |
+| `rel` | `rel` | `nofollow` | On links to a concept's page elsewhere (`sameAs`); words from `nofollow noopener noreferrer sponsored ugc external`, or none |
+| Tag pages | `tagPrefix` | none | The tag pages' path (`/tag`); none while the site has no tag pages, so concepts link to their first `sameAs` |
+
+They are the same for every post kind and language. Validation writes `rel` in lower case, each word once, and the
+tag prefix as a path with a leading `/` and no trailing one; it refuses the site's root, queries, fragments and
+spaces.
+
+A version saved before them has no `linking` section and reads with the starter settings (`EffectiveLinking`;
+`GET /policy` says `linkingIsNew`). A save without `linking` (the profile page, an older client) keeps the current
+version's. On the module's next activation, a policy without them gets the starter settings once, as its next version
+saved by `seo:starter` with the comment "The keyword link settings" (`LinkingPolicyUpgrader`, after
+`StarterPolicyUpgrader`); everything else in the policy is kept, and a policy that already has them is left alone.
+
 ## Versions
 
 Each save is the next version, kept forever (`policy_versions`), with who saved it (a user id; the pages show the
@@ -111,15 +134,19 @@ Under `/api/seo`, for a signed-in member of the tenant.
 
 | Method and route | Permission | What it does |
 | --- | --- | --- |
-| `GET /policy` | any member | The current policy, with every catalog rule, `newRules` and `unavailableRules` |
-| `PUT /policy` `{ basedOn, rules, profiles, comment }` | `seo.policy` | Save the next version; 400 with every problem, 409 when `basedOn` is not the current version |
+| `GET /policy` | any member | The current policy, with every catalog rule, `newRules`, `unavailableRules`, `linking` and `linkingIsNew` |
+| `PUT /policy` `{ basedOn, rules, profiles, linking, comment }` | `seo.policy` | Save the next version (without `linking`, the current keyword link settings are kept); 400 with every problem, 409 when `basedOn` is not the current version |
 | `GET /policy/starter` | any member | The starter policy as it is today |
-| `GET /policy/resolve?postKind=&language=` | any member | Each rule's level and limits for that kind and language, and the profile in that language |
+| `GET /policy/resolve?postKind=&language=` | any member | Each rule's level and limits for that kind and language, the profile in that language, the keyword link settings (`linking`) and the site's host (`siteHost`, below) |
 | `GET /policy/versions?page=&pageSize=` | any member | The saved versions, newest first (who, when, comment) |
 | `GET /policy/versions/{version}` | any member | One saved version (1: the starter policy the module saved) |
 | `GET /rules` | any member | The rule catalog |
 
 `Seo:MaxPageSize` (default 100) caps the page size of the versions.
+
+`siteHost` is the host readers reach the site on, for the panel's search preview: the profile's primary host in that
+language, else the first other language's (by language), else the tenant's first host name (the names the platform
+resolves the tenant by), in lower case; null when none is known.
 
 ## Event
 
@@ -146,6 +173,7 @@ The **SEO** menu group, for holders of `seo.policy`:
 - **SEO policy** (`/seo/policy`): the rules by group, each with its level, limits (an empty box is the rule's default)
   and overrides per post kind and language; a preview of the rules for a kind and language (`resolve`); the history,
   where a version can be opened and restored; save with a comment, discard, or start again from the starter policy.
+  **Keyword links**: on or off, links per post, the `rel` of links to other sites and the tag pages' path.
   The post kinds come from DynamicFields (`GET /api/dynamicfields/catalog/root-post-fields`), or the starter kinds.
 - **Publication profile** (`/seo/profile`): one tab per language, a language can be added; the logos are picked from
   Storage's public images. Saving keeps the rules as they are.
@@ -161,5 +189,7 @@ the stylesheet uses logical sides and theme colours only.
   version saved by `seo:starter` (`StarterPolicyUpgrader`): Arabic limits the tenant already set are kept, only the
   missing ones are added, and a tenant who removes them afterwards is not upgraded again.
 - **4a (SEO panel)**: `GET /policy/resolve?postKind=&language=` gives the panel what applies to the post being edited.
-- Other parts of the policy in the design (keyword links, robots, sitemaps, hosts, IndexNow, title templates) are not
-  in the document yet; unknown parts are ignored on read, so adding them later keeps old versions readable.
+- **5d (keyword links)**: built; the `linking` section above, and the library in [linking.md](linking.md).
+- Other parts of the policy in the design (robots, sitemaps, hosts, IndexNow, title templates, which concepts are
+  linked) are not in the document yet; unknown parts are ignored on read, so adding them later keeps old versions
+  readable.

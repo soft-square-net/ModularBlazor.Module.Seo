@@ -87,6 +87,25 @@ public class PanelRenderTests
         await KeepAsync("panel-en.html", html);
     }
 
+    [Theory]
+    [InlineData("\"siteHost\": \"news.acme.localhost\"", "news.acme.localhost › news › floods-close-coast-road")]
+    [InlineData("\"siteHost\": null", "(site address) › news › floods-close-coast-road")]
+    public async Task The_address_line_is_the_sites_host_the_server_resolved(string siteHost, string line)
+    {
+        // The profile in the post's language has no primary host: the server names the site's host from another
+        // language's profile or the tenant's host names, or none.
+        var policy = $$"""
+            { "version": 4, "postKind": "post.news", "language": "en", "rules": [],
+              "profile": { "name": "The Daily Coast" },
+              "linking": { "enabled": true, "maxLinks": 10, "rel": "nofollow", "tagPrefix": null },
+              {{siteHost}} }
+            """;
+        var (html, _) = await RenderAsync(culture: null, arabic: false, goTo: false, policy);
+
+        html.ShouldContain(line);
+        html.ShouldNotContain("example.com");
+    }
+
     [Fact]
     public async Task The_search_result_shows_the_address_content_plans_for_the_post_such_as_a_dated_one()
     {
@@ -127,10 +146,11 @@ public class PanelRenderTests
 
     // ---- The rendering ----
 
-    private static async Task<(string Html, List<string> Calls)> RenderAsync(string? culture, bool arabic, bool goTo, string? post = null)
+    private static async Task<(string Html, List<string> Calls)> RenderAsync(string? culture, bool arabic, bool goTo, string? policy = null,
+        string? post = null)
     {
         var calls = new List<string>();
-        var handler = new FakeApi(calls, culture ?? "en", post ?? Post);
+        var handler = new FakeApi(calls, culture ?? "en", policy ?? Policy, post ?? Post);
         var http = Substitute.For<IHttpClientFactory>();
         http.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://gateway.test/") });
 
@@ -170,7 +190,7 @@ public class PanelRenderTests
             $"<body style=\"max-width:380px;margin:16px auto;font-family:system-ui\">{html}</body></html>");
     }
 
-    private sealed class FakeApi(List<string> calls, string culture, string post) : HttpMessageHandler
+    private sealed class FakeApi(List<string> calls, string culture, string policy, string post) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -180,7 +200,7 @@ public class PanelRenderTests
             string? json = path switch
             {
                 "api/content/posts/42" => post,
-                _ when path.StartsWith("api/seo/policy/resolve", StringComparison.Ordinal) => Policy,
+                _ when path.StartsWith("api/seo/policy/resolve", StringComparison.Ordinal) => policy,
                 "api/seo/check" => Check(culture),
                 _ => null
             };

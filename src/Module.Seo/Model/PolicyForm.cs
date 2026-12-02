@@ -17,6 +17,12 @@ public sealed class PolicyForm
     /// <summary>The publication profile, kept as it was loaded: the profile page edits it.</summary>
     public IDictionary<string, PublicationProfile> Profiles { get; set; } = new Dictionary<string, PublicationProfile>();
 
+    /// <summary>The keyword link settings.</summary>
+    public LinkingForm Linking { get; init; } = new();
+
+    /// <summary>True when the version was saved before the keyword link settings: they show the starter ones.</summary>
+    public bool LinkingIsNew { get; init; }
+
     public static PolicyForm From(PolicyDto policy, IReadOnlyList<RuleDefinition> catalog)
     {
         var byKey = policy.Rules.ToDictionary(r => r.Rule, StringComparer.Ordinal);
@@ -32,7 +38,9 @@ public sealed class PolicyForm
             BasedOn = policy.Version,
             IsStarter = policy.IsStarter,
             Rules = rows,
-            Profiles = new Dictionary<string, PublicationProfile>(policy.Profiles, StringComparer.Ordinal)
+            Profiles = new Dictionary<string, PublicationProfile>(policy.Profiles, StringComparer.Ordinal),
+            Linking = LinkingForm.From(policy.Linking),
+            LinkingIsNew = policy.LinkingIsNew
         };
     }
 
@@ -41,16 +49,41 @@ public sealed class PolicyForm
         BasedOn = BasedOn,
         Rules = [.. Rules.Select(r => r.ToSetting())],
         Profiles = Profiles,
+        Linking = Linking.ToSettings(),
         Comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim()
     };
 
-    /// <summary>The rules as they would be saved, to tell whether anything changed.</summary>
-    public string Fingerprint() => JsonSerializer.Serialize(Rules.Select(r => r.ToSetting()));
+    /// <summary>The rules and keyword link settings as they would be saved, to tell whether anything changed.</summary>
+    public string Fingerprint() => JsonSerializer.Serialize(new { Rules = Rules.Select(r => r.ToSetting()), Linking = Linking.ToSettings() });
 
     /// <summary>The post kinds and languages the overrides name, so the pickers offer them even when the lists do not.</summary>
     public IEnumerable<string> NamedKinds() => Rules.SelectMany(r => r.Overrides).Select(o => o.PostKind).OfType<string>();
 
     public IEnumerable<string> NamedLanguages() => Rules.SelectMany(r => r.Overrides).Select(o => o.Language).OfType<string>();
+}
+
+/// <summary>
+/// The keyword link settings on the policy page: on or off, links per post, the <c>rel</c> of links to other sites,
+/// and the tag pages' path (empty while the site has none).
+/// </summary>
+public sealed class LinkingForm
+{
+    public bool Enabled { get; set; } = true;
+    public int MaxLinks { get; set; } = 10;
+    public string? Rel { get; set; }
+    public string? TagPrefix { get; set; }
+
+    public static LinkingForm From(LinkingSettings? settings) => settings is null
+        ? new LinkingForm()
+        : new LinkingForm { Enabled = settings.Enabled, MaxLinks = settings.MaxLinks, Rel = settings.Rel, TagPrefix = settings.TagPrefix };
+
+    public LinkingSettings ToSettings() => new()
+    {
+        Enabled = Enabled,
+        MaxLinks = MaxLinks,
+        Rel = string.IsNullOrWhiteSpace(Rel) ? null : Rel.Trim(),
+        TagPrefix = string.IsNullOrWhiteSpace(TagPrefix) ? null : TagPrefix.Trim()
+    };
 }
 
 /// <summary>One rule on the policy page.</summary>
