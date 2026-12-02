@@ -1,9 +1,11 @@
+using soft.square.net.Content.Contracts;
+
 namespace soft.square.net.WebApi.Modules.Seo.UseCases;
 
 /// <summary>
 /// The module's integration events, in one place. Event types are <c>seo.&lt;event&gt;.v&lt;n&gt;</c>; never change a
 /// published version's data: add a <c>v2</c> next to it. Other modules subscribe with their own copy of the data record.
-/// The module follows no other module's events yet (Content's come with the address index, phase 3).
+/// The module follows Content's publication events for the link graph (wave 6c, <see cref="Links.PostIndexer"/>).
 /// </summary>
 public static class SeoEvents
 {
@@ -17,8 +19,12 @@ public static class SeoEvents
     /// <summary>What a policy event is about: the tenant's one policy.</summary>
     public const string PolicySubject = "policy";
 
-    /// <summary>The patterns of the events this module handles (the manifest's <c>Subscriptions</c>): none yet.</summary>
-    public static IReadOnlyList<string> Subscriptions { get; } = [];
+    /// <summary>
+    /// The patterns of the events this module handles (the manifest's <c>Subscriptions</c>): a post published, updated or
+    /// taken down keeps the link graph, the index of published posts and the cornerstones up to date.
+    /// </summary>
+    public static IReadOnlyList<string> Subscriptions { get; } =
+        [ContentEventTypes.PostPublished, ContentEventTypes.PostUpdated, ContentEventTypes.PostUnpublished];
 }
 
 /// <summary>The data of <see cref="SeoEvents.PolicyChanged"/>.</summary>

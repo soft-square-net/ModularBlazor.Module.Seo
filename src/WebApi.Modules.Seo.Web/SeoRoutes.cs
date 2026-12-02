@@ -1,5 +1,6 @@
 using Carter;
 using Checks = soft.square.net.WebApi.Modules.Seo.Web.Checks;
+using Links = soft.square.net.WebApi.Modules.Seo.Web.Links;
 using Policy = soft.square.net.WebApi.Modules.Seo.Web.Policy;
 using Rules = soft.square.net.WebApi.Modules.Seo.Web.Rules;
 
@@ -28,5 +29,17 @@ public sealed class SeoRoutes : ICarterModule
 
         var check = app.MapGroup("/check").WithTags("Checks").AddEndpointFilter<SeoProblemsFilter>();
         Checks.Check.Map(check);
+
+        // Wave 6c: the link graph, related posts (anonymous: seo.related on public pages) and cornerstones.
+        var links = app.MapGroup("/links").WithTags("Links").AddEndpointFilter<SeoProblemsFilter>();
+        Links.GetPostLinks.Map(links);
+
+        var related = app.MapGroup("/related").WithTags("Links").AddEndpointFilter<SeoProblemsFilter>();
+        Links.GetRelated.Map(related);
+
+        var cornerstones = app.MapGroup("/cornerstones").WithTags("Cornerstones").AddEndpointFilter<SeoProblemsFilter>();
+        Links.ListCornerstones.Map(cornerstones);
+        Links.MarkCornerstone.Map(cornerstones);
+        Links.UnmarkCornerstone.Map(cornerstones);
     }
 }

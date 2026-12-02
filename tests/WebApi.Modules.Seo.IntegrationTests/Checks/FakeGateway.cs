@@ -33,6 +33,9 @@ public sealed class FakeGateway : HttpMessageHandler
 
     public List<(string Method, string Path, string? Authorization, string? Tenant)> Requests { get; } = [];
 
+    /// <summary>The bodies of the display resolve requests, as sent.</summary>
+    public List<string> Resolves { get; } = [];
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var path = request.RequestUri!.PathAndQuery;
@@ -55,7 +58,9 @@ public sealed class FakeGateway : HttpMessageHandler
         }
         if (path == "/api/dynamicfields/displays/resolve")
         {
-            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            var sent = await request.Content!.ReadAsStringAsync(ct);
+            Resolves.Add(sent);
+            using var body = JsonDocument.Parse(sent);
             var answers = body.RootElement.GetProperty("items").EnumerateArray().Select(i => new DisplayResolution(
                 i.GetProperty("field").GetString()!, i.GetProperty("version").GetInt32(),
                 i.TryGetProperty("display", out var d) ? d.GetString() : null, true, [])).ToList();

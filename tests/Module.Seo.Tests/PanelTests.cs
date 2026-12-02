@@ -455,7 +455,7 @@ public class PanelTests
             .Where(p => p.GetCustomAttributes(typeof(Microsoft.AspNetCore.Components.ParameterAttribute), false).Length > 0)
             .ToDictionary(p => p.Name, p => p.PropertyType);
 
-        parameters.Keys.ShouldBe(["PostId", "Version", "Culture", "GoTo", "Saved", "HostHasChanges", "ReadOnly", "CheckRequest", "HostReloadsOnSave"],
+        parameters.Keys.ShouldBe(["PostId", "Version", "Culture", "GoTo", "Saved", "HostHasChanges", "ReadOnly", "CheckRequest", "HostReloadsOnSave", "Displays"],
             ignoreOrder: true);
         parameters.Values.ShouldAllBe(t => t.Assembly == typeof(object).Assembly || t.Namespace!.StartsWith("Microsoft.AspNetCore.Components"));
         parameters["GoTo"].ShouldBe(typeof(Microsoft.AspNetCore.Components.EventCallback<string>));

@@ -11,8 +11,12 @@ public static class SeoPermissions
     /// <summary>Change the tenant's SEO policy: the rules, their levels and limits, the publication profile.</summary>
     public const string Policy = "seo.policy";
 
+    /// <summary>Mark and unmark cornerstone posts (the main post about its concepts; wave 6c).</summary>
+    public const string Cornerstones = "seo.cornerstones";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
-        new(Policy, "Change the SEO policy: which rules warn or block publishing, their limits, and the publication profile.")
+        new(Policy, "Change the SEO policy: which rules warn or block publishing, their limits, and the publication profile."),
+        new(Cornerstones, "Mark and unmark cornerstone posts: the main post about its concepts, which other posts about them should link to.")
     ];
 }

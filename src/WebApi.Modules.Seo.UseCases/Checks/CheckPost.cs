@@ -9,12 +9,14 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 /// <param name="PostId">Content's id of the post.</param>
 /// <param name="Version">The version the caller has open; the current version is checked, and a note says when they differ.</param>
 /// <param name="Culture">The language to check; null: the post's original language.</param>
-public sealed record CheckPostCommand(string PostId, int? Version, string? Culture) : ICommand<Result<CheckResultDto>>;
+/// <param name="Displays"><c>published</c> (the default) or <c>draft</c>: the studio's check renders with the display
+/// drafts, so a design change shows before it is published.</param>
+public sealed record CheckPostCommand(string PostId, int? Version, string? Culture, string? Displays = null) : ICommand<Result<CheckResultDto>>;
 
 public sealed class CheckPostHandler(PostChecker checker) : ICommandHandler<CheckPostCommand, Result<CheckResultDto>>
 {
     public async ValueTask<Result<CheckResultDto>> Handle(CheckPostCommand command, CancellationToken ct) =>
-        await checker.CheckAsync(command.PostId, command.Version, command.Culture, ct);
+        await checker.CheckAsync(command.PostId, command.Version, command.Culture, ct, command.Displays);
 }
 
 /// <summary>

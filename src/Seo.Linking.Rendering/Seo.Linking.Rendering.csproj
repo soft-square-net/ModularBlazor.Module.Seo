@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!--
+    Seo.Linking.Rendering: Module.Seo's pieces of a rendered post page, for every host that renders posts with
+    DynamicFields.Rendering (Content's render, the ContentDesigner studio, Module.Seo's check, Site, the Readers service):
+    - keyword links: Seo.Linking plugged into DynamicFields' body hook (IRichTextProcessor), one session per render;
+    - seo.related: the custom display node listing related posts (pinned, minus hidden, then posts sharing concepts).
+    A host calls services.AddSeoRendering(), fills the scoped SeoRenderScope before it renders (KeywordLinkRequests reads
+    Content's public post), and for seo.related registers a related-post source (AddSeoRelatedPosts over Module.Seo's API).
+
+    Like DynamicFields.Rendering it runs on servers and in Blazor clients: Components.Web and Http are compile-only.
+    Packed as soft.square.net.Seo.Linking.Rendering; it depends on the published Seo.Linking and DynamicFields.Rendering.
+  -->
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>$(AssemblyName)</PackageId>
+    <Version Condition="'$(Version)' == ''">1.0.0-preview.1</Version>
+    <Authors>soft-square-net</Authors>
+    <Description>Module.Seo in rendered post pages: keyword links through DynamicFields' body hook, and the seo.related display node.</Description>
+    <PackageTags>seo;keyword-links;related-posts;dynamicfields</PackageTags>
+    <RepositoryUrl>https://github.com/soft-square-net/ModularBlazor.Module.Seo</RepositoryUrl>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.*" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.*" PrivateAssets="all" />
+    <PackageReference Include="soft.square.net.DynamicFields.Rendering" Version="$(DynamicFieldsRenderingVersion)" />
+    <PackageReference Include="soft.square.net.Seo.Linking" Version="$(SeoLinkingVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="$(SoftSquarePrefix).Seo.Linking.Rendering.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -11,7 +11,7 @@
 *@
 
 <SeoPanel PostId="@_postId" Version="@_version" Culture="@_culture" HostHasChanges="@_dirty" CheckRequest="@_checkRequest"
-          HostReloadsOnSave="@_hostListens" GoTo="@(_hostListens ? EventCallback.Factory.Create<string>(this, AnnounceGoTo) : default)"
+          HostReloadsOnSave="@_hostListens" Displays="@(InStudio ? "draft" : null)" GoTo="@(_hostListens ? EventCallback.Factory.Create<string>(this, AnnounceGoTo) : default)"
           Saved="AnnounceSaved" />
 
 @code {

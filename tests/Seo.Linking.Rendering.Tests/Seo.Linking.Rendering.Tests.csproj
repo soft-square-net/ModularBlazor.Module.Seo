@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Seo.Linking.Rendering on real renders (DynamicFields' DisplayPageRenderer), in English and Arabic: the keyword-link
+       hook across a body's pieces, the request built from Content's public post, and the seo.related node. -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="AngleSharp" Version="$(AngleSharpVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Seo.Linking.Rendering\Seo.Linking.Rendering.csproj" />
+  </ItemGroup>
+
+</Project>

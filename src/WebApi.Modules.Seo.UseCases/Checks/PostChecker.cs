@@ -7,6 +7,7 @@ using soft.square.net.DynamicFields.Rendering;
 using soft.square.net.DynamicFields.Rendering.Catalog;
 using soft.square.net.DynamicFields.Rendering.Host;
 using soft.square.net.DynamicFields.Rendering.Model;
+using soft.square.net.Seo.Linking.Rendering;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
@@ -15,18 +16,26 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 
 /// <summary>
 /// Checks a post (design.md, "Checks"): reads it from Content as the caller (so only someone who may read it can check
-/// it), <b>renders the page itself</b> with DynamicFields' displays (the <c>full</c> display, drafts included, the
-/// library's starter display or layout when the tenant has none) in the language asked, then runs every rule the policy
-/// turns on for the post's kind and language with that rule's limits, and answers the findings.
+/// it), <b>renders the page itself</b> with DynamicFields' displays (the <c>full</c> display, the library's starter
+/// display or layout when the tenant has none) in the language asked, then runs every rule the policy turns on for the
+/// post's kind and language with that rule's limits, and answers the findings.
 /// <para>
-/// Answers are kept for a few minutes (<see cref="SeoOptions.CheckCacheMinutes"/>) per tenant, post, post version,
-/// language and policy version, so the SEO panel and the publish step don't render the same version twice. Content
-/// counts the version up on every change, so a kept answer is never one of an older text.
+/// The page is rendered as readers would get it: with the <b>keyword links</b> (<c>Seo.Linking</c> through DynamicFields'
+/// body hook, from the post's concepts as Keywords names them and the policy's linking settings), so the rules read the
+/// links readers get (the answer lists them in <c>keywordLinks</c>), and with <b><c>seo.related</c></b> filled from the module's index of published
+/// posts. With <c>displays=draft</c> (the studio's check) it renders with the <b>display drafts</b>, so a design change
+/// shows before it is published; publishing always checks the published displays, which is what readers get.
+/// </para>
+/// <para>
+/// Answers with published displays are kept for a few minutes (<see cref="SeoOptions.CheckCacheMinutes"/>) per tenant,
+/// post, post version, language and policy version, so the SEO panel and the publish step don't render the same version
+/// twice. Content counts the version up on every change, so a kept answer is never one of an older text. Answers with
+/// drafts are never kept: a display draft changes without the post's version.
 /// </para>
 /// </summary>
-public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs, IImageSource images, DisplayPageRenderer renderer,
-    PolicyReader policies, IRuleCatalog ruleCatalog, IEnumerable<IPageRule> rules, IMemoryCache cache, ITenantContext tenant,
-    IOptions<SeoOptions> options, TimeProvider clock, ILogger<PostChecker> log)
+public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs, IImageSource images, IConceptSource conceptSource,
+    DisplayPageRenderer renderer, SeoRenderScope renderScope, PolicyReader policies, IRuleCatalog ruleCatalog, IEnumerable<IPageRule> rules,
+    IMemoryCache cache, ITenantContext tenant, IOptions<SeoOptions> options, TimeProvider clock, ILogger<PostChecker> log)
 {
     /// <summary>The display checks render: the post page.</summary>
     public const string Display = "full";
@@ -34,16 +43,33 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
     public const int MaxPostIdLength = 128;
     public const int MaxCultureLength = 35;
 
+    /// <summary>The displays a check renders with: <see cref="Published"/> (the default, and always for publishing) or <see cref="Draft"/>.</summary>
+    public const string Published = "published";
+    public const string Draft = "draft";
+
+    /// <summary>The most concepts the check looks up for keyword links (Content's public post carries as many).</summary>
+    public const int MaxConcepts = 50;
+
     private readonly IReadOnlyDictionary<string, IPageRule> _rules = rules.ToDictionary(r => r.Key, StringComparer.Ordinal);
 
-    /// <summary>Checks one language of a post (null: its original language).</summary>
-    public async Task<Result<CheckResultDto>> CheckAsync(string postId, int? version, string? culture, CancellationToken ct)
+    /// <summary>
+    /// Checks one language of a post (null: its original language), with the published displays or, for
+    /// <paramref name="displays"/> <c>draft</c>, the display drafts.
+    /// </summary>
+    public async Task<Result<CheckResultDto>> CheckAsync(string postId, int? version, string? culture, CancellationToken ct, string? displays = null)
     {
         if (Invalid(postId, culture) is { } invalid) return invalid;
+        if (DisplaysOf(displays) is not { } which)
+            return Result<CheckResultDto>.Invalid(new ValidationError(nameof(displays), "displays is published (the default) or draft."));
         var read = await ReadAsync(postId, ct);
         if (!read.IsSuccess) return read.Map(_ => default(CheckResultDto)!);
-        return await CheckAsync(read.Value, version, culture, ct);
+        return await CheckAsync(read.Value, version, culture, which == Draft, ct);
     }
+
+    /// <summary>The displays asked for: <see cref="Published"/> when none, <see cref="Draft"/>, or null for anything else.</summary>
+    public static string? DisplaysOf(string? displays) =>
+        string.IsNullOrWhiteSpace(displays) ? Published
+        : displays.Trim().ToLowerInvariant() switch { Published => Published, Draft or "drafts" => Draft, _ => null };
 
     /// <summary>Checks several languages of a post (empty: every language it has), reading it once.</summary>
     public async Task<Result<IReadOnlyList<CheckResultDto>>> CheckAllAsync(string postId, int? version, IReadOnlyList<string> cultures, CancellationToken ct)
@@ -57,7 +83,7 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
         var results = new List<CheckResultDto>();
         foreach (var culture in cultures.Count == 0 ? PostLanguage.LanguagesOf(read.Value) : cultures)
         {
-            var result = await CheckAsync(read.Value, version, culture, ct);
+            var result = await CheckAsync(read.Value, version, culture, false, ct);
             if (!result.IsSuccess) return result.Map(_ => (IReadOnlyList<CheckResultDto>)[]);
             results.Add(result.Value);
         }
@@ -85,7 +111,7 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
         };
     }
 
-    private async Task<Result<CheckResultDto>> CheckAsync(SourcePost post, int? version, string? culture, CancellationToken ct)
+    private async Task<Result<CheckResultDto>> CheckAsync(SourcePost post, int? version, string? culture, bool drafts, CancellationToken ct)
     {
         if (post.Document.SchemaId == SourceDocument.LegacySchemaId)
             return Result<CheckResultDto>.Invalid(new ValidationError("PostKind", "This post has no kind of DynamicFields to render it with; give it one first."));
@@ -95,14 +121,14 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
         var policy = await policies.CurrentAsync(ct);
         var arabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
         var key = $"seo-check|{tenant.TenantId}|{post.Id}|{post.Version}|{language.Culture.ToLowerInvariant()}|{policy.Version}|{(arabic ? "ar" : "en")}";
-        if (cache.TryGetValue(key, out CheckResultDto? kept) && kept is not null) return kept;
+        if (!drafts && cache.TryGetValue(key, out CheckResultDto? kept) && kept is not null) return kept;
 
         var notes = new List<string>();
         if (version is { } asked && asked != post.Version)
             notes.Add($"Version {asked} was asked; the post is at version {post.Version} now, and that is what was checked.");
 
         RenderCatalog catalog;
-        try { catalog = await new RenderCatalogLoader(catalogs).LoadAsync(language.Tree, Display, Device.Default, ct); }
+        try { catalog = await new RenderCatalogLoader(catalogs) { Drafts = drafts }.LoadAsync(language.Tree, Display, Device.Default, ct); }
         catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException
                                       || (e is TaskCanceledException && !ct.IsCancellationRequested))
         {
@@ -124,6 +150,7 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
             Publisher = profile?.Name is { Length: > 0 } name ? new RenderPublisher(name, profile.PrimaryHost is { } host ? "https://" + host : null) : null,
             Now = clock.GetUtcNow()
         };
+        await PrepareScopeAsync(post, language, catalog, policy.Policy, policy.Version, notes, ct);
         var rendered = await renderer.RenderAsync(new DisplayRenderRequest(language.Tree, catalog, Display, Device.Default, language.Culture,
             RenderMode.Page, sources, page, Preview: true));
         var context = new CheckContext(language, rootField, catalog, sources, rendered,
@@ -158,10 +185,73 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
 
         var ordered = findings.OrderByDescending(f => f.Finding.Level == SeoLevel.Blocks).ThenBy(f => f.Order).Select(f => f.Finding).ToList();
         var result = new CheckResultDto(policy.Version, new CheckedPostDto(post.Id.ToString(CultureInfo.InvariantCulture), post.Version, language.Culture, post.PostKind),
-            ordered.All(f => f.Level != SeoLevel.Blocks), ordered, notChecked, [.. notes, .. context.Notes], clock.GetUtcNow());
+            ordered.All(f => f.Level != SeoLevel.Blocks), ordered, notChecked, [.. notes, .. context.Notes], clock.GetUtcNow())
+        {
+            Displays = drafts ? Draft : Published,
+            KeywordLinks = [.. renderScope.LinksAdded.Select(l => new CheckKeywordLinkDto(l.ConceptId, l.Href, l.Text, l.External))]
+        };
         var minutes = options.Value.CheckCacheMinutes;
-        if (minutes > 0) cache.Set(key, result, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(minutes), Size = 1 });
+        if (!drafts && minutes > 0) cache.Set(key, result, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(minutes), Size = 1 });
         return result;
+    }
+
+    /// <summary>
+    /// Fills the render's <see cref="SeoRenderScope"/>: the keyword links (the concepts the post's Keyword values name, as
+    /// Keywords has them, with the policy's linking settings and the post's own switch and exceptions), the post's id and
+    /// concepts for <c>seo.related</c>. When Keywords does not answer, the page is checked without keyword links and a note
+    /// says so.
+    /// </summary>
+    private async Task PrepareScopeAsync(SourcePost post, PostLanguage language, IRenderCatalog catalog, PolicyDocument policy, int policyVersion,
+        List<string> notes, CancellationToken ct)
+    {
+        var named = NamedConcepts(language.Tree, catalog);
+        var linking = policy.EffectiveLinking;
+        IReadOnlyList<PostConcept>? found = [];
+        if (named.Count > 0 && linking.Enabled && linking.MaxLinks > 0)
+        {
+            found = await conceptSource.ConceptsAsync([.. named.Keys], ct);
+            if (found is null) notes.Add("Keywords did not answer: the page was checked without keyword links.");
+        }
+        renderScope.KeywordLinks = found is null ? null : KeywordLinkRequests.For(language.Culture,
+            [.. found.Where(c => named.ContainsKey(c.Id)).Select(c => c with { From = named[c.Id] })],
+            new PostLinking(linking.Enabled, linking.MaxLinks, linking.Rel, linking.TagPrefix, PolicyVersion: policyVersion),
+            language.Tree.Content);
+        renderScope.PostId = post.Id.ToString(CultureInfo.InvariantCulture);
+        renderScope.Concepts = [.. named.Keys];
+        renderScope.Related = null;
+        renderScope.LinksAdded = [];
+    }
+
+    /// <summary>
+    /// The concepts the post's Keyword values name, root and nested contents, in document order (at most
+    /// <see cref="MaxConcepts"/>), each with how it is named: the value's schema.org property (<c>keywords</c>,
+    /// <c>about</c>, <c>mentions</c>), else its key, as Content's public post says it.
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> NamedConcepts(RenderContent root, IRenderCatalog catalog)
+    {
+        var named = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        void Walk(RenderContent c, int depth)
+        {
+            if (depth > 12) return;
+            if (catalog.Field(c.Field, c.FieldVersion) is { } field)
+                foreach (var p in field.Properties.Where(p => p.Kind == PropertyKind.Keyword))
+                {
+                    var from = p.SchemaProperty is { Length: > 0 } schema ? schema : p.Key;
+                    JsonElement? value = c.Content.ValueKind == JsonValueKind.Object && c.Content.TryGetProperty(p.Key, out var v) ? v : null;
+                    foreach (var id in KeywordLinkRequests.Strings(value))
+                    {
+                        if (!named.TryGetValue(id, out var ways))
+                        {
+                            if (named.Count == MaxConcepts) continue;
+                            named[id] = ways = [];
+                        }
+                        if (!ways.Contains(from)) ways.Add(from);
+                    }
+                }
+            foreach (var child in c.Children ?? []) Walk(child, depth + 1);
+        }
+        Walk(root, 1);
+        return named.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value, StringComparer.Ordinal);
     }
 
     /// <summary>The policy's language for a page's: the primary language (<c>ar</c> for <c>ar-EG</c>), lower case.</summary>

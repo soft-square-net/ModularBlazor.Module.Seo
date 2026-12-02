@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Data.Messaging;
+using soft.square.net.WebApi.Modules.Seo.Core.LinkGraph;
 using soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
 
 namespace soft.square.net.WebApi.Modules.Seo.Infrastructure.Data;
@@ -25,6 +26,18 @@ public sealed class SeoDbContext(DbContextOptions<SeoDbContext> options, ITenant
     public DbSet<SeoPolicy> Policies => Set<SeoPolicy>();
 
     public DbSet<PolicyVersion> PolicyVersions => Set<PolicyVersion>();
+
+    /// <summary>The index of published posts, their pages and concepts (wave 6c, from Content's events).</summary>
+    public DbSet<IndexedPost> IndexedPosts => Set<IndexedPost>();
+
+    public DbSet<IndexedPage> IndexedPages => Set<IndexedPage>();
+
+    public DbSet<IndexedConcept> IndexedConcepts => Set<IndexedConcept>();
+
+    /// <summary>The link graph.</summary>
+    public DbSet<PostLink> Links => Set<PostLink>();
+
+    public DbSet<Cornerstone> Cornerstones => Set<Cornerstone>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {

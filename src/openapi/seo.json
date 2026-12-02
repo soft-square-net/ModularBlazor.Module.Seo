@@ -224,6 +224,15 @@
         ],
         "summary": "Check a post's page against the SEO policy.",
         "operationId": "Seo_CheckPost",
+        "parameters": [
+          {
+            "name": "displays",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -244,6 +253,230 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/seo/links/{postId}": {
+      "get": {
+        "tags": [
+          "Links"
+        ],
+        "summary": "The link graph of a published post: its links and the links to it.",
+        "operationId": "Seo_GetPostLinks",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostLinksDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/related": {
+      "get": {
+        "tags": [
+          "Links"
+        ],
+        "summary": "The related posts of a post's page: pinned, then posts sharing its concepts.",
+        "operationId": "Seo_GetRelatedPosts",
+        "parameters": [
+          {
+            "name": "post",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "concept",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "pinned",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "hidden",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "culture",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RelatedPost"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/cornerstones": {
+      "get": {
+        "tags": [
+          "Cornerstones"
+        ],
+        "summary": "The cornerstone posts, for one concept when it is named.",
+        "operationId": "Seo_ListCornerstones",
+        "parameters": [
+          {
+            "name": "concept",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CornerstoneDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/cornerstones/{postId}": {
+      "put": {
+        "tags": [
+          "Cornerstones"
+        ],
+        "summary": "Mark a published post as a cornerstone.",
+        "operationId": "Seo_MarkCornerstone",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CornerstoneMark"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CornerstoneDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Cornerstones"
+        ],
+        "summary": "Unmark a cornerstone post.",
+        "operationId": "Seo_UnmarkCornerstone",
+        "parameters": [
+          {
+            "name": "postId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -315,6 +548,29 @@
           }
         }
       },
+      "CheckKeywordLinkDto": {
+        "required": [
+          "conceptId",
+          "href",
+          "text",
+          "external"
+        ],
+        "type": "object",
+        "properties": {
+          "conceptId": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "external": {
+            "type": "boolean"
+          }
+        }
+      },
       "CheckMeasureDto": {
         "required": [
           "value",
@@ -355,6 +611,12 @@
             "format": "int32"
           },
           "culture": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "displays": {
             "type": [
               "null",
               "string"
@@ -405,6 +667,15 @@
           "checkedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "displays": {
+            "type": "string"
+          },
+          "keywordLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckKeywordLinkDto"
+            }
           }
         }
       },
@@ -430,6 +701,84 @@
           },
           "culture": {
             "type": "string"
+          }
+        }
+      },
+      "CornerstoneDto": {
+        "required": [
+          "postId",
+          "source",
+          "markedBy",
+          "markedAt",
+          "note",
+          "published",
+          "publicId",
+          "title",
+          "path",
+          "concepts"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "source": {
+            "type": "string"
+          },
+          "markedBy": {
+            "type": "string"
+          },
+          "markedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "publicId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "path": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "concepts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CornerstoneMark": {
+        "required": [
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -460,9 +809,7 @@
       "LinkingSettings": {
         "required": [
           "enabled",
-          "maxLinks",
-          "rel",
-          "tagPrefix"
+          "maxLinks"
         ],
         "type": "object",
         "properties": {
@@ -664,6 +1011,129 @@
           }
         }
       },
+      "PostLinkDto": {
+        "required": [
+          "postId",
+          "culture",
+          "href",
+          "path",
+          "internal",
+          "targetPostId",
+          "anchor",
+          "keyword",
+          "conceptId",
+          "rel",
+          "foundAt",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "culture": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "path": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "internal": {
+            "type": "boolean"
+          },
+          "targetPostId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "anchor": {
+            "type": "string"
+          },
+          "keyword": {
+            "type": "boolean"
+          },
+          "conceptId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "foundAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PostLinksDto": {
+        "required": [
+          "postId",
+          "published",
+          "version",
+          "indexedAt",
+          "cornerstone",
+          "outgoing",
+          "incoming"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "published": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "indexedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "cornerstone": {
+            "type": "boolean"
+          },
+          "outgoing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostLinkDto"
+            }
+          },
+          "incoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostLinkDto"
+            }
+          }
+        }
+      },
       "ProfileImage": {
         "required": [
           "assetId",
@@ -766,6 +1236,54 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "RelatedPost": {
+        "required": [
+          "postId",
+          "publicId",
+          "title",
+          "url",
+          "publishedAt",
+          "pinned",
+          "sharedConcepts"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": "string"
+          },
+          "publicId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "sharedConcepts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -1014,6 +1532,12 @@
     },
     {
       "name": "Checks"
+    },
+    {
+      "name": "Links"
+    },
+    {
+      "name": "Cornerstones"
     }
   ]
 }

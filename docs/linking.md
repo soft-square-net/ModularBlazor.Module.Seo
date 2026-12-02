@@ -1,8 +1,8 @@
 # Keyword links: `Seo.Linking` (as built)
 
 Wave 5d of [the rollout](rollout.md): the library that adds keyword links to a post's rendered body
-([design.md](design.md#keyword-links)). It is **not wired into rendering yet**: wave 6c calls it through
-DynamicFields' body hook (wave 5b) in every render (Content, the studio, the check).
+([design.md](design.md#keyword-links)). Wave 6c calls it through DynamicFields' body hook (wave 5b) in every render:
+see [links.md](links.md).
 
 ## Contents
 
@@ -15,7 +15,7 @@ DynamicFields' body hook (wave 5b) in every render (Content, the studio, the che
 - [The limit](#the-limit)
 - [The HTML](#the-html)
 - [The policy's settings](#the-policys-settings)
-- [For wave 6c](#for-wave-6c)
+- [Wired in wave 6c](#wired-in-wave-6c)
 
 ## What it does
 
@@ -139,7 +139,10 @@ The policy document has a `linking` section ([policy.md](policy.md#keyword-links
 `rel` and `tagPrefix`. Starter: on, 10, `nofollow`, no tag pages. `GET /api/seo/policy/resolve` returns them, so a
 renderer (or Content, which carries them on the public post) passes them to the library as `KeywordLinkSettings`.
 
-## For wave 6c
+## Wired in wave 6c
+
+As built: [links.md](links.md) (`Seo.Linking.Rendering`'s `KeywordLinkProcessor`). The notes it was built from:
+
 
 - **The body hook** (DynamicFields wave 5b) hands rendered rich text to a caller, outside the skip zones. The adapter
   is one line per piece: `session.LinkHtml(piece)` (or `LinkText` if the hook hands plain text), with one session per

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using soft.square.net.DynamicFields.Rendering.Host;
+using soft.square.net.Seo.Linking.Rendering;
 
 namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 
@@ -70,6 +71,16 @@ public enum PostReadStatus
 public interface IPostSource
 {
     Task<(PostReadStatus Status, SourcePost? Post)> GetAsync(string postId, CancellationToken ct);
+}
+
+/// <summary>
+/// Keywords' concepts by id, as the caller may read them (<c>GET /api/keywords/concepts/{id}</c>): slug, names per
+/// language (hidden labels left out), <c>sameAs</c>; retired and unknown concepts left out. Null when Keywords can not be
+/// asked (not installed, refused, down): the check then renders without keyword links and says so.
+/// </summary>
+public interface IConceptSource
+{
+    Task<IReadOnlyList<PostConcept>?> ConceptsAsync(IReadOnlyCollection<string> ids, CancellationToken ct);
 }
 
 /// <summary>
