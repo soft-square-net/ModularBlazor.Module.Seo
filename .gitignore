@@ -428,3 +428,6 @@ FodyWeavers.xsd
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
 
+# Seo playground: module catalog and other local data
+playground/.data/
+playground/out/

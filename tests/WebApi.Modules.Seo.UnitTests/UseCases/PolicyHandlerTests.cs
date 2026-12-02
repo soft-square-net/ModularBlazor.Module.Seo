@@ -1,0 +1,198 @@
+using Ardalis.Specification;
+using Microsoft.Extensions.Options;
+using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.WebApi.Modules.Seo.UseCases;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
+
+namespace soft.square.net.WebApi.Modules.Seo.UnitTests.UseCases;
+
+/// <summary>Reading, saving and resolving the policy through the handlers.</summary>
+public class PolicyHandlerTests
+{
+    private readonly IRepository<SeoPolicy> _policies = Substitute.For<IRepository<SeoPolicy>>();
+    private readonly IReadRepository<SeoPolicy> _reads = Substitute.For<IReadRepository<SeoPolicy>>();
+    private readonly IAccessScopes _access = Substitute.For<IAccessScopes>();
+    private readonly IIntegrationEvents _events = Substitute.For<IIntegrationEvents>();
+    private readonly IPolicyHistory _history = Substitute.For<IPolicyHistory>();
+    private readonly IRuleCatalog _catalog = new BuiltInRuleCatalog();
+    private readonly TestClock _clock = new();
+
+    public PolicyHandlerTests() => _access.UserId.Returns("user-1");
+
+    private void Stored(SeoPolicy? policy)
+    {
+        _policies.FirstOrDefaultAsync(Arg.Any<ISpecification<SeoPolicy>>(), Arg.Any<CancellationToken>()).Returns(policy);
+        _reads.FirstOrDefaultAsync(Arg.Any<ISpecification<SeoPolicy>>(), Arg.Any<CancellationToken>()).Returns(policy);
+    }
+
+    private SavePolicyHandler Save => new(_policies, _catalog, _access, _events, _clock);
+
+    private PolicyReader Reader => new(_reads, _catalog);
+
+    private static PolicyDocument Starter => StarterPolicy.Create();
+
+    private static PolicyDocument WithProfiles(params string[] languages) =>
+        Starter with { Profiles = languages.ToDictionary(l => l, l => new PublicationProfile(Name: "Daily " + l)) };
+
+    [Fact]
+    public async Task The_first_save_creates_version_1_and_announces_it()
+    {
+        Stored(null);
+
+        var result = await Save.Handle(new SavePolicyCommand(0, WithProfiles("en", "ar"), "Start"), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Version.ShouldBe(1);
+        result.Value.IsStarter.ShouldBeFalse();
+        result.Value.SavedBy.ShouldBe("user-1");
+        result.Value.Comment.ShouldBe("Start");
+        result.Value.NewRules.ShouldBeEmpty();
+        await _policies.Received(1).AddAsync(Arg.Is<SeoPolicy>(p => p.Version == 1), Arg.Any<CancellationToken>());
+        _events.Received(1).Publish(SeoEvents.PolicyChanged,
+            Arg.Is<PolicyChanged>(e => e.Version == 1 && e.ChangedBy == "user-1" && e.At == TestClock.Start && e.Languages.SequenceEqual(new[] { "ar", "en" })),
+            SeoEvents.PolicySubject);
+    }
+
+    [Fact]
+    public async Task A_later_save_adds_a_version()
+    {
+        var policy = SeoPolicy.Create(Starter, RuleCatalog.Find, "user-2", TestClock.Start, null);
+        Stored(policy);
+
+        var result = await Save.Handle(new SavePolicyCommand(1, WithProfiles("ar"), null), TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Version.ShouldBe(2);
+        result.Value.Profiles.Keys.ShouldBe(["ar"]);
+        policy.Version.ShouldBe(2);
+        await _policies.Received(1).UpdateAsync(policy, Arg.Any<CancellationToken>());
+        await _policies.DidNotReceive().AddAsync(Arg.Any<SeoPolicy>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_save_based_on_an_old_version_is_a_conflict()
+    {
+        Stored(SeoPolicy.Create(Starter, RuleCatalog.Find, "user-2", TestClock.Start, null));
+
+        var result = await Save.Handle(new SavePolicyCommand(0, Starter, null), TestContext.Current.CancellationToken);
+
+        result.Status.ShouldBe(ResultStatus.Conflict);
+        _events.DidNotReceiveWithAnyArgs().Publish(default!, default!, default!);
+    }
+
+    [Fact]
+    public async Task An_invalid_policy_lists_every_problem_and_saves_nothing()
+    {
+        Stored(null);
+        var bad = new PolicyDocument(
+            [new RuleSetting("slug-length", SeoLevel.Warning, new Dictionary<string, int> { ["words"] = 3 }), new RuleSetting("Bad Key", SeoLevel.Off)],
+            new Dictionary<string, PublicationProfile>());
+
+        var result = await Save.Handle(new SavePolicyCommand(0, bad, null), TestContext.Current.CancellationToken);
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+        result.ValidationErrors.Count().ShouldBe(2);
+        await _policies.DidNotReceiveWithAnyArgs().AddAsync(default!, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_long_comment_is_invalid()
+    {
+        Stored(null);
+
+        var result = await Save.Handle(new SavePolicyCommand(0, Starter, new string('c', 501)), TestContext.Current.CancellationToken);
+
+        result.Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
+    public async Task Saving_needs_a_signed_in_user()
+    {
+        _access.UserId.Returns((string?)null);
+
+        var result = await Save.Handle(new SavePolicyCommand(0, Starter, null), TestContext.Current.CancellationToken);
+
+        result.Status.ShouldBe(ResultStatus.Unauthorized);
+    }
+
+    [Fact]
+    public async Task A_tenant_without_a_policy_reads_the_starter_policy_as_version_0()
+    {
+        Stored(null);
+
+        var result = await new GetPolicyHandler(Reader, _catalog).Handle(new GetPolicyQuery(), TestContext.Current.CancellationToken);
+
+        result.Value.Version.ShouldBe(0);
+        result.Value.IsStarter.ShouldBeTrue();
+        result.Value.Rules.Count.ShouldBe(RuleCatalog.BuiltIn.Count);
+        result.Value.NewRules.ShouldBeEmpty();
+        result.Value.UnavailableRules.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Rules_added_since_a_version_was_saved_show_at_their_starter_setting()
+    {
+        var old = new PolicyDocument([new RuleSetting("image-alt", SeoLevel.Warning), new RuleSetting("ai.readability", SeoLevel.Warning)],
+            new Dictionary<string, PublicationProfile>());
+        Stored(SeoPolicy.Create(old, RuleCatalog.Find, "user-2", TestClock.Start, null));
+
+        var policy = (await new GetPolicyHandler(Reader, _catalog).Handle(new GetPolicyQuery(), default)).Value;
+
+        policy.Version.ShouldBe(1);
+        policy.Rules.Count.ShouldBe(RuleCatalog.BuiltIn.Count + 1);
+        policy.Rules.Single(r => r.Rule == "image-alt").Level.ShouldBe(SeoLevel.Warning);
+        policy.Rules.Single(r => r.Rule == "headline-required").Level.ShouldBe(SeoLevel.Blocks);
+        policy.NewRules.Count.ShouldBe(RuleCatalog.BuiltIn.Count - 1);
+        policy.NewRules.ShouldNotContain("image-alt");
+        policy.UnavailableRules.ShouldBe(["ai.readability"]);
+    }
+
+    [Fact]
+    public async Task Resolving_gives_the_rules_and_the_profile_for_a_kind_and_language()
+    {
+        Stored(SeoPolicy.Create(WithProfiles("ar"), RuleCatalog.Find, "user-2", TestClock.Start, null));
+        var handler = new ResolvePolicyHandler(Reader, _catalog);
+
+        var arabic = (await handler.Handle(new ResolvePolicyQuery("POST.News", "AR"), default)).Value;
+        arabic.Version.ShouldBe(1);
+        arabic.PostKind.ShouldBe("post.news");
+        arabic.Language.ShouldBe("ar");
+        arabic.Profile!.Name.ShouldBe("Daily ar");
+        arabic.Rules.Single(r => r.Rule == "body-min-words").Limits["words"].ShouldBe(150);
+
+        (await handler.Handle(new ResolvePolicyQuery("post.news", "en"), default)).Value.Profile.ShouldBeNull();
+        (await handler.Handle(new ResolvePolicyQuery("not a kind", null), default)).Status.ShouldBe(ResultStatus.Invalid);
+        (await handler.Handle(new ResolvePolicyQuery(null, "english"), default)).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
+    public async Task Version_0_is_the_starter_policy_and_a_missing_version_is_not_found()
+    {
+        var handler = new GetPolicyVersionHandler(_history, _catalog);
+
+        (await handler.Handle(new GetPolicyVersionQuery(0), default)).Value.IsStarter.ShouldBeTrue();
+        (await handler.Handle(new GetPolicyVersionQuery(7), default)).Status.ShouldBe(ResultStatus.NotFound);
+        (await handler.Handle(new GetPolicyVersionQuery(-1), default)).Status.ShouldBe(ResultStatus.NotFound);
+        await _history.DidNotReceive().GetAsync(-1, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(1, 0)]
+    [InlineData(1, 101)]
+    public async Task Paging_the_history_is_checked(int page, int pageSize)
+    {
+        var handler = new ListPolicyVersionsHandler(_history, Options.Create(new SeoOptions()));
+
+        (await handler.Handle(new ListPolicyVersionsQuery(page, pageSize), default)).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
+    [Fact]
+    public async Task The_rule_list_is_the_catalog()
+    {
+        var rules = await new ListRulesHandler(_catalog).Handle(new ListRulesQuery(), TestContext.Current.CancellationToken);
+
+        rules.Value.Select(r => r.Key).ShouldBe(RuleCatalog.BuiltIn.Select(r => r.Key));
+    }
+}

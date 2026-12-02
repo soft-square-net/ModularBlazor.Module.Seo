@@ -1,0 +1,33 @@
+@*
+  Off, warning or blocks publishing. With Inherit set, an empty choice means "as the rule" (an override that keeps the
+  rule's level).
+*@
+
+<div class="mud-input-wrapper mud-input-wrapper--dense seo-level seo-level-@(Value?.ToString().ToLowerInvariant() ?? "inherit")">
+  <select id="@Id" class="mud-input-slot" value="@(Value?.ToString() ?? "")" disabled="@Disabled" aria-label="@Label"
+          @onchange="e => ChangeAsync(e.Value?.ToString())">
+    @if (Inherit is not null)
+    {
+      <option value="">@Inherit</option>
+    }
+    @foreach (var level in Texts.Levels)
+    {
+      <option value="@level">@L[Texts.Level(level)]</option>
+    }
+  </select>
+</div>
+
+@code {
+  [Parameter, EditorRequired] public IStringLocalizer L { get; set; } = default!;
+  [Parameter] public string? Id { get; set; }
+  [Parameter] public string? Label { get; set; }
+  [Parameter] public SeoLevel? Value { get; set; }
+  [Parameter] public EventCallback<SeoLevel?> ValueChanged { get; set; }
+  [Parameter] public bool Disabled { get; set; }
+
+  /// <summary>The text of the empty choice; null: no empty choice.</summary>
+  [Parameter] public string? Inherit { get; set; }
+
+  private Task ChangeAsync(string? value) =>
+    ValueChanged.InvokeAsync(Enum.TryParse<SeoLevel>(value, out var level) ? level : null);
+}

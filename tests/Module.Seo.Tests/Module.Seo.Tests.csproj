@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests of the SEO client module (Module.Seo): the translations, the RTL-safe, themed stylesheet, the pages' forms
+       and the levels as the generated client and the server write them. No browser, no host. -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- What the host provides to client modules: the client SDK and the WebAssembly authentication package. -->
+  <ItemGroup>
+    <PackageReference Include="soft.square.net.ModularBlazor.Abstractions" Version="$(ModularBlazorPlatformVersion)" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Module.Seo\Module.Seo.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.Seo.Client\WebApi.Modules.Seo.Client.csproj" />
+    <ProjectReference Include="..\..\src\WebApi.Modules.Seo.Core\WebApi.Modules.Seo.Core.csproj" />
+  </ItemGroup>
+
+</Project>

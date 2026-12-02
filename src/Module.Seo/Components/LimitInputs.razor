@@ -1,0 +1,44 @@
+@*
+  The limits of a rule (or of an override): one number box each, with its unit. An empty box takes the value shown as
+  its placeholder (the rule's default, or the rule's own value for an override).
+*@
+
+@if (Definitions.Any())
+{
+  <div class="seo-limits">
+    @foreach (var limit in Definitions)
+    {
+      var key = limit.Key;
+      var id = $"{IdPrefix}-{key}";
+      <label class="seo-limit" for="@id">
+        <span class="seo-limit-title">@L[limit.Title]</span>
+        <span class="mud-input-wrapper mud-input-wrapper--dense">
+          <input id="@id" class="mud-input-slot" type="number" min="0" max="100000" dir="ltr" disabled="@Disabled"
+                 value="@(Values.GetValueOrDefault(key)?.ToString() ?? "")" placeholder="@(Placeholder(key)?.ToString() ?? "")"
+                 @onchange="e => Change(key, e.Value?.ToString())" />
+        </span>
+        <span class="seo-limit-unit seo-muted">@L[Texts.Units.GetValueOrDefault(limit.Unit, limit.Unit)]</span>
+      </label>
+    }
+  </div>
+}
+else
+{
+  <span class="seo-muted">—</span>
+}
+
+@code {
+  [Parameter, EditorRequired] public IStringLocalizer L { get; set; } = default!;
+  [Parameter, EditorRequired] public IEnumerable<LimitDefinition> Definitions { get; set; } = [];
+  [Parameter, EditorRequired] public Dictionary<string, int?> Values { get; set; } = default!;
+  [Parameter, EditorRequired] public Func<string, int?> Placeholder { get; set; } = default!;
+  [Parameter] public string IdPrefix { get; set; } = "seo-limit";
+  [Parameter] public bool Disabled { get; set; }
+  [Parameter] public EventCallback Changed { get; set; }
+
+  private async Task Change(string key, string? text)
+  {
+    Values[key] = int.TryParse(text, out var value) && value >= 0 ? value : null;
+    await Changed.InvokeAsync();
+  }
+}

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <Sdk Name="soft.square.net.ModularBlazor.Module.Sdk" />
+
+  <!--
+    The Blazor client module of SEO, loaded by ModularBlazor.BlzWebClient: the SEO policy page (rules, levels, limits,
+    overrides per post kind and language, history) and the publication profile page, over the module's API, in English
+    and Arabic (i18n/ar.json, embedded).
+
+    Shipped as soft.square.net.Module.Seo.dll alone (the client part of the module). The API client is its own
+    hidden client module (WebApi.Modules.Seo.Client, listed in Dependencies): referenced here to compile, never
+    copied (Private=false). The host provides ModularBlazor.Abstractions (the Module SDK), Microsoft.Extensions.Http
+    and the WebAssembly authentication package.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" Version="10.0.*" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.*" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.*" PrivateAssets="all" />
+    <ProjectReference Include="..\WebApi.Modules.Seo.Client\WebApi.Modules.Seo.Client.csproj" Private="false" />
+  </ItemGroup>
+
+  <!-- The translations ship inside the module, under the names the host's localizer looks for. -->
+  <ItemGroup>
+    <Content Remove="i18n/**" />
+    <None Remove="i18n/**" />
+    <EmbeddedResource Include="i18n/*.json" LogicalName="i18n/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

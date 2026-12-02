@@ -1,0 +1,402 @@
+@page "/seo/policy"
+@inherits SeoPageBase
+
+@*
+  The tenant's SEO policy: every rule with its level (off, warning, blocks publishing) and limits, and overrides per
+  post kind and language. Saving writes a new version (PUT /api/seo/policy, needs seo.policy); the history lists them
+  and opens any one, which can be saved again as the current policy. Any member may read it.
+*@
+
+<PageHeader Title="@L["SEO policy"]" />
+
+<div class="mud-container seo-page">
+  <header class="seo-header">
+    <p class="mud-typography mud-typography-body1 seo-muted">
+      @L["Which page rules warn the editor and which stop publishing, with their limits. Overrides change a rule for one post kind, one language, or both; the most specific one wins."]
+    </p>
+  </header>
+
+  <PageNotices Error="@Error" Notes="_notes" />
+
+  @if (_form is not null)
+  {
+    <section class="mud-paper mud-elevation-1 seo-card seo-status" aria-live="polite">
+      <div class="seo-facts">
+        @if (_viewing is not null)
+        {
+          <span class="seo-chip seo-chip-warning">@string.Format(L["Viewing version {0}"], _viewing.Version)</span>
+          <span class="seo-muted">@string.Format(L["Saved {0} by {1}."], When(_viewing.SavedAt), _viewing.SavedBy)</span>
+          @if (!string.IsNullOrEmpty(_viewing.Comment))
+          {
+            <span class="seo-muted">“@_viewing.Comment”</span>
+          }
+        }
+        else if (_current?.IsStarter == true)
+        {
+          <span class="seo-chip">@L["Starter policy"]</span>
+          <span class="seo-muted">@L["Nobody has saved a policy for this organisation yet: these are the starter levels and limits."]</span>
+        }
+        else if (_current is not null)
+        {
+          <span class="seo-chip">@string.Format(L["Version {0}"], _current.Version)</span>
+          <span class="seo-muted">@string.Format(L["Saved {0} by {1}."], When(_current.SavedAt), _current.SavedBy)</span>
+        }
+        @if (Changed)
+        {
+          <span class="seo-chip seo-chip-warning">@L["Not saved"]</span>
+        }
+      </div>
+
+      @if (!CanEdit)
+      {
+        <p class="mud-typography mud-typography-body2 seo-muted">@L["You can read the policy; changing it needs the permission seo.policy."]</p>
+      }
+      else
+      {
+        <div class="seo-actions">
+          <div class="mud-input-control seo-grow">
+            <label class="mud-input-label" for="seo-comment">@L["What changed (optional)"]</label>
+            <div class="mud-input-wrapper mud-input-wrapper--dense">
+              <input id="seo-comment" class="mud-input-slot" maxlength="500" @bind="_comment" />
+            </div>
+          </div>
+          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync"
+                  disabled="@(Busy || (!Changed && _viewing is null))">
+            @(_viewing is null ? L["Save as a new version"] : L["Make this version current"])
+          </button>
+          @if (_viewing is not null)
+          {
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Back to the current version"]</button>
+          }
+          else
+          {
+            <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@(Busy || !Changed)">@L["Discard changes"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-medium" @onclick="UseStarterAsync" disabled="@Busy">@L["Start from the starter policy"]</button>
+          }
+        </div>
+      }
+    </section>
+
+    @foreach (var group in Groups())
+    {
+      <section class="mud-paper mud-elevation-1 seo-card">
+        <h2 class="mud-typography mud-typography-h6">@L[Texts.Group(group.Key)]</h2>
+        <div class="seo-table-scroll">
+          <table class="seo-table">
+            <thead><tr><th>@L["Rule"]</th><th>@L["Level"]</th><th>@L["Limits"]</th><th>@L["Overrides"]</th></tr></thead>
+            <tbody>
+              @foreach (var rule in group)
+              {
+                var open = _open.Contains(rule.Key);
+                <tr @key="rule.Key" class="@(rule.Available ? "" : "seo-unavailable")">
+                  <td class="seo-rule">
+                    <strong>@L[rule.Title]</strong>
+                    @if (rule.IsNew)
+                    {
+                      <span class="seo-chip">@L["New rule"]</span>
+                    }
+                    @if (!rule.Available)
+                    {
+                      <span class="seo-chip seo-chip-warning">@L["Unavailable: no installed module provides it"]</span>
+                    }
+                    <div class="seo-muted seo-small"><bdi dir="ltr">@rule.Key</bdi>@(rule.Definition is null ? "" : " · ")@(rule.Definition is null ? "" : L[rule.Definition.Description])</div>
+                  </td>
+                  <td>
+                    <LevelSelect L="L" Id="@($"seo-level-{rule.Key}")" Label="@L["Level"]" Value="rule.Level" Disabled="@ReadOnly"
+                                 ValueChanged="v => rule.Level = v ?? rule.Level" />
+                  </td>
+                  <td>
+                    <LimitInputs L="L" Definitions="rule.LimitDefinitions" Values="rule.Limits" Placeholder="rule.DefaultOf"
+                                 IdPrefix="@($"seo-{rule.Key}")" Disabled="@ReadOnly" />
+                  </td>
+                  <td>
+                    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" aria-expanded="@open"
+                            @onclick="() => Toggle(rule.Key)">
+                      @(rule.Overrides.Count == 0 ? L["None"] : string.Format(L["{0} overrides"], rule.Overrides.Count))
+                    </button>
+                  </td>
+                </tr>
+                @if (open)
+                {
+                  <tr class="seo-overrides-row">
+                    <td colspan="4">
+                      <div class="seo-overrides">
+                        @if (rule.Overrides.Count == 0)
+                        {
+                          <p class="mud-typography mud-typography-body2 seo-muted">@L["No override: the rule is the same for every post kind and language."]</p>
+                        }
+                        @for (var i = 0; i < rule.Overrides.Count; i++)
+                        {
+                          var o = rule.Overrides[i];
+                          var n = i;
+                          <div class="seo-override">
+                            <div class="mud-input-control">
+                              <label class="mud-input-label" for="@($"seo-ok-{rule.Key}-{n}")">@L["Post kind"]</label>
+                              <div class="mud-input-wrapper mud-input-wrapper--dense">
+                                <input id="@($"seo-ok-{rule.Key}-{n}")" class="mud-input-slot" dir="ltr" list="seo-kinds" placeholder="@L["every kind"]"
+                                       @bind="o.PostKind" disabled="@ReadOnly" />
+                              </div>
+                            </div>
+                            <div class="mud-input-control">
+                              <label class="mud-input-label" for="@($"seo-ol-{rule.Key}-{n}")">@L["Language"]</label>
+                              <div class="mud-input-wrapper mud-input-wrapper--dense">
+                                <input id="@($"seo-ol-{rule.Key}-{n}")" class="mud-input-slot" dir="ltr" list="seo-languages" placeholder="@L["every language"]"
+                                       @bind="o.Language" disabled="@ReadOnly" />
+                              </div>
+                            </div>
+                            <div class="mud-input-control">
+                              <span class="mud-input-label">@L["Level"]</span>
+                              <LevelSelect L="L" Label="@L["Level"]" Value="o.Level" Inherit="@L["As the rule"]" Disabled="@ReadOnly"
+                                           ValueChanged="v => o.Level = v" />
+                            </div>
+                            <LimitInputs L="L" Definitions="rule.LimitDefinitions" Values="o.Limits" Placeholder="k => rule.Limits.GetValueOrDefault(k) ?? rule.DefaultOf(k)"
+                                         IdPrefix="@($"seo-o{n}-{rule.Key}")" Disabled="@ReadOnly" />
+                            @if (!ReadOnly)
+                            {
+                              <button type="button" class="mud-button-root mud-button-outlined mud-button-error mud-button-small" @onclick="() => rule.Overrides.RemoveAt(n)">@L["Remove"]</button>
+                            }
+                          </div>
+                        }
+                        @if (!ReadOnly)
+                        {
+                          <div class="seo-row-actions">
+                            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => rule.AddOverride(null, null)">@L["Add an override"]</button>
+                          </div>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    <datalist id="seo-kinds">
+      @foreach (var kind in _kinds.Concat(_form.NamedKinds()).Distinct())
+      {
+        <option value="@kind"></option>
+      }
+    </datalist>
+    <datalist id="seo-languages">
+      @foreach (var language in Languages())
+      {
+        <option value="@language">@Texts.LanguageName(language)</option>
+      }
+    </datalist>
+
+    <section class="mud-paper mud-elevation-1 seo-card">
+      <h2 class="mud-typography mud-typography-h6">@L["What applies to a post"]</h2>
+      <p class="mud-typography mud-typography-body2 seo-muted">@L["The saved policy's levels and limits for one post kind and language, as the checks will use them."]</p>
+      <div class="seo-actions">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-preview-kind">@L["Post kind"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <input id="seo-preview-kind" class="mud-input-slot" dir="ltr" list="seo-kinds" placeholder="@L["every kind"]" @bind="_previewKind" />
+          </div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-preview-language">@L["Language"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <input id="seo-preview-language" class="mud-input-slot" dir="ltr" list="seo-languages" placeholder="@L["every language"]" @bind="_previewLanguage" />
+          </div>
+        </div>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="PreviewAsync" disabled="@Busy">@L["Show"]</button>
+      </div>
+      @if (_preview is not null)
+      {
+        <div class="seo-table-scroll">
+          <table class="seo-table">
+            <thead><tr><th>@L["Rule"]</th><th>@L["Level"]</th><th>@L["Limits"]</th></tr></thead>
+            <tbody>
+              @foreach (var r in _preview.Rules)
+              {
+                <tr @key="r.Rule" class="@(r.Available ? "" : "seo-unavailable")">
+                  <td>@L[TitleOf(r.Rule)]</td>
+                  <td><span class="seo-level-text seo-level-@r.Level.ToString().ToLowerInvariant()">@L[Texts.Level(r.Level)]</span></td>
+                  <td><bdi dir="ltr">@string.Join(", ", r.Limits.Select(l => $"{l.Key} {l.Value}"))</bdi></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section class="mud-paper mud-elevation-1 seo-card">
+      <h2 class="mud-typography mud-typography-h6">@L["History"]</h2>
+      @if (_history is null || _history.Items.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 seo-muted">@L["No version saved yet."]</p>
+      }
+      else
+      {
+        <div class="seo-table-scroll">
+          <table class="seo-table">
+            <thead><tr><th>@L["Version"]</th><th>@L["Saved"]</th><th>@L["By"]</th><th>@L["What changed"]</th><th></th></tr></thead>
+            <tbody>
+              @foreach (var v in _history.Items)
+              {
+                <tr @key="v.Version">
+                  <td>@v.Version</td>
+                  <td><bdi dir="ltr">@When(v.SavedAt)</bdi></td>
+                  <td><bdi>@v.SavedBy</bdi></td>
+                  <td>@v.Comment</td>
+                  <td>
+                    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => OpenVersionAsync(v.Version)" disabled="@Busy">@L["Open"]</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (_history.Items.Count < _history.Total)
+        {
+          <div class="seo-row-actions">
+            <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="MoreHistoryAsync" disabled="@Busy">@L["Older versions"]</button>
+          </div>
+        }
+      }
+    </section>
+  }
+  else if (Busy)
+  {
+    <p class="mud-typography mud-typography-body2 seo-muted">@L["Loading…"]</p>
+  }
+</div>
+
+@code {
+  private IReadOnlyList<RuleDefinition> _catalog = [];
+  private IReadOnlyList<string> _kinds = [];
+  private PolicyDto? _current;
+  private PolicyDto? _viewing;
+  private PolicyForm? _form;
+  private string _loaded = "";
+  private string? _comment;
+  private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+  private readonly List<string> _notes = [];
+  private PolicyVersionPage? _history;
+  private ResolvedPolicyDto? _preview;
+  private string? _previewKind;
+  private string? _previewLanguage;
+
+  private bool ReadOnly => !CanEdit || _viewing is not null;
+
+  private bool Changed => _form is not null && _form.Fingerprint() != _loaded;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _catalog = await RulesAsync();
+      _kinds = await PostKindsAsync();
+    });
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    await RunAsync(async () =>
+    {
+      _current = await Api.GetPolicyAsync();
+      _viewing = null;
+      Show(PolicyForm.From(_current, _catalog));
+      _notes.Clear();
+      if (_current.NewRules.Count > 0)
+        _notes.Add(string.Format(L["{0} rules were added since this version was saved; they are shown at their starter setting until you save."], _current.NewRules.Count));
+      _history = await Api.ListPolicyVersionsAsync(1, 20);
+    });
+  }
+
+  private void Show(PolicyForm form)
+  {
+    _form = form;
+    _loaded = form.Fingerprint();
+    _comment = null;
+  }
+
+  private IEnumerable<IGrouping<string, RuleRow>> Groups()
+  {
+    if (_form is null) return [];
+    var order = Texts.Groups.Keys.ToList();
+    return _form.Rules
+      .GroupBy(r => r.Definition?.Group ?? "")
+      .OrderBy(g => order.IndexOf(g.Key) is var i && i < 0 ? int.MaxValue : i);
+  }
+
+  private IEnumerable<string> Languages() =>
+    Texts.KnownLanguages.Keys
+      .Concat(_form?.NamedLanguages() ?? [])
+      .Concat(_current?.Profiles.Keys ?? [])
+      .Distinct();
+
+  private string TitleOf(string rule) => _catalog.FirstOrDefault(r => r.Key == rule)?.Title ?? rule;
+
+  private void Toggle(string rule)
+  {
+    if (!_open.Remove(rule)) _open.Add(rule);
+  }
+
+  private async Task SaveAsync()
+  {
+    if (_form is null || _current is null) return;
+    var form = _form;
+    // A version opened from the history is saved on top of the current one.
+    form.BasedOn = _current.Version;
+    if (_viewing is not null) form.Profiles = _current.Profiles;
+    await RunAsync(async () =>
+    {
+      var saved = await Api.SavePolicyAsync(form.ToSave(_comment));
+      await MudTail.ToastAsync(string.Format(L["Saved as version {0}."], saved.Version), "success");
+    }, then: LoadAsync);
+  }
+
+  private async Task UseStarterAsync()
+  {
+    if (_current is null) return;
+    await RunAsync(async () =>
+    {
+      var starter = PolicyForm.From(await Api.GetStarterPolicyAsync(), _catalog);
+      starter.BasedOn = _current.Version;
+      starter.Profiles = _current.Profiles; // the profile is not part of the starter policy
+      _form = starter;
+      _comment = L["Back to the starter policy"];
+      await MudTail.ToastAsync(L["The starter levels and limits are filled in. Save to use them."], "info");
+    });
+  }
+
+  private async Task OpenVersionAsync(int version)
+  {
+    await RunAsync(async () =>
+    {
+      var found = await Api.GetPolicyVersionAsync(version);
+      _viewing = found.Version == _current?.Version ? null : found;
+      Show(PolicyForm.From(found, _catalog));
+      if (_viewing is not null) _comment = string.Format(L["Back to version {0}"], found.Version);
+    });
+  }
+
+  private async Task MoreHistoryAsync()
+  {
+    if (_history is null) return;
+    var shown = _history;
+    await RunAsync(async () =>
+    {
+      var next = await Api.ListPolicyVersionsAsync(shown.Items.Count / 20 + 1, 20);
+      _history = new PolicyVersionPage { Items = [.. shown.Items, .. next.Items], Page = next.Page, PageSize = next.PageSize, Total = next.Total };
+    });
+  }
+
+  private async Task PreviewAsync()
+  {
+    await RunAsync(async () =>
+    {
+      _preview = await Api.ResolvePolicyAsync(Clean(_previewKind), Clean(_previewLanguage));
+    });
+  }
+
+  private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
+}

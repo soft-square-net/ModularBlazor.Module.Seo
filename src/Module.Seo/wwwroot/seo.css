@@ -1,0 +1,109 @@
+/* Module.Seo: layout around MudTail's components. Colours come from the --mud-palette-* tokens of UI.MudTail.
+   Only logical properties, so the pages mirror in right-to-left. */
+.seo-page { padding-block: 8px 32px; }
+.seo-header { margin-block-end: 16px; }
+.seo-header p { max-width: 80ch; margin: 0; }
+.seo-muted { color: var(--mud-palette-text-secondary); }
+.seo-small { font-size: 0.8125rem; margin-block-start: 2px; }
+.seo-error { color: var(--mud-palette-error); }
+
+.seo-alert {
+    padding-block: 8px;
+    padding-inline: 12px;
+    margin-block: 0 12px;
+    border-inline-start: 4px solid var(--mud-palette-warning);
+    background: var(--mud-palette-background-grey);
+    border-radius: var(--mud-default-borderradius, 4px);
+}
+.seo-alert.seo-error { border-inline-start-color: var(--mud-palette-error); }
+
+.seo-card { padding: 20px; margin-block-end: 16px; border-radius: var(--mud-default-borderradius, 8px); }
+.seo-card h2 { margin-block: 0 12px; }
+.seo-card h3 { margin-block: 20px 8px; }
+
+.seo-facts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block-end: 12px; }
+.seo-chip {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding-block: 2px;
+    padding-inline: 10px;
+    margin-inline-start: 6px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    color: var(--mud-palette-text-primary);
+}
+.seo-chip-warning { border-color: var(--mud-palette-warning); }
+
+.seo-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.seo-actions .mud-input-control { margin: 0; min-width: 200px; }
+.seo-grow { flex: 1 1 280px; }
+.seo-row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; }
+
+.seo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 16px; }
+.seo-lines { min-height: 6em; resize: vertical; font: inherit; }
+
+.seo-table-scroll { overflow-x: auto; }
+.seo-table { width: 100%; border-collapse: collapse; }
+.seo-table th,
+.seo-table td {
+    padding-block: 8px;
+    padding-inline: 8px;
+    border-block-end: 1px solid var(--mud-palette-lines-default);
+    text-align: start;
+    vertical-align: top;
+}
+.seo-table th { color: var(--mud-palette-text-secondary); font-weight: 500; font-size: 0.8125rem; }
+.seo-rule { min-width: 240px; max-width: 46ch; }
+.seo-unavailable td { color: var(--mud-palette-text-secondary); }
+
+.seo-level { min-width: 170px; }
+.seo-level-blocks { border-inline-start: 3px solid var(--mud-palette-error); }
+.seo-level-warning { border-inline-start: 3px solid var(--mud-palette-warning); }
+.seo-level-text.seo-level-blocks,
+.seo-level-text.seo-level-warning { padding-inline-start: 6px; }
+
+.seo-limits { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.seo-limit { display: inline-flex; flex-direction: column; gap: 2px; min-width: 110px; }
+.seo-limit-title,
+.seo-limit-unit { font-size: 0.75rem; }
+.seo-limit input { max-width: 110px; }
+
+.seo-overrides-row > td { background: var(--mud-palette-background-grey); }
+.seo-overrides { display: grid; gap: 12px; padding-block: 4px; }
+.seo-override {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+    padding-block-end: 12px;
+    border-block-end: 1px dashed var(--mud-palette-lines-default);
+}
+.seo-override .mud-input-control { margin: 0; min-width: 160px; }
+
+.seo-tabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-block-end: 16px; border-block-end: 1px solid var(--mud-palette-lines-default); }
+.seo-tab {
+    padding-block: 8px;
+    padding-inline: 14px;
+    border: 0;
+    border-block-end: 2px solid transparent;
+    background: none;
+    color: var(--mud-palette-text-secondary);
+    font: inherit;
+    cursor: pointer;
+}
+.seo-tab-active { border-block-end-color: var(--mud-palette-primary); color: var(--mud-palette-text-primary); }
+.seo-add-language { display: inline-flex; gap: 6px; align-items: center; margin-inline-start: auto; }
+.seo-add-language input { max-width: 120px; }
+
+.seo-logo { display: grid; gap: 6px; align-content: start; }
+.seo-logo-preview {
+    max-width: 240px;
+    max-height: 96px;
+    object-fit: contain;
+    padding: 6px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius, 4px);
+    background: var(--mud-palette-surface);
+}
