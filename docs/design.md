@@ -6,7 +6,7 @@ Status: **proposal**, for review. Nothing here is built yet. It goes with the di
 ## Contents
 
 1. [What it owns](#what-it-owns)
-2. [Where it runs](#where-it-runs)
+2. [Where it runs](#where-it-runs) and [Hosts](#hosts)
 3. [The SEO policy](#the-seo-policy)
 4. [Checks](#checks)
 5. [Publishing and the check](#publishing-and-the-check)
