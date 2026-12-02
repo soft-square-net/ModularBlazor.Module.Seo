@@ -1,7 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Unit tests of Core (aggregate rules) and UseCases (handlers, with NSubstitute for the repositories and the
-       platform's IAccessScopes / IGrantStore). No database, no host. -->
+       platform's IAccessScopes / IGrantStore). No database, no host. Checks/: every page rule, on posts rendered with
+       DynamicFields' real renderer, in English and Arabic. -->
+
+  <!-- The checks render pages with .NET's HtmlRenderer (ASP.NET Core's Components) and keep answers in a MemoryCache. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi.Modules.Seo.Core\WebApi.Modules.Seo.Core.csproj" />

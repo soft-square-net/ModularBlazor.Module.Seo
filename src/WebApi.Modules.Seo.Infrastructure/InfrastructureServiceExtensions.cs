@@ -1,7 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
+using soft.square.net.DynamicFields.Rendering.Catalog;
 using soft.square.net.WebApi.Modules.Seo.Infrastructure.Data;
+using soft.square.net.WebApi.Modules.Seo.Infrastructure.Http;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 
 namespace soft.square.net.WebApi.Modules.Seo.Infrastructure;
@@ -15,6 +18,7 @@ public static class InfrastructureServiceExtensions
     /// <para>Integration events: <c>IIntegrationEvents</c> (publish through the outbox), the after-commit sender, the
     /// outbox sweeper and the inbox the host delivers subscribed events to. All in the module's container, so they stop
     /// with the module.</para>
+    /// <para>The checks' clients for the other modules (Http/), over the gateway.</para>
     /// </summary>
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services)
     {
@@ -24,7 +28,17 @@ public static class InfrastructureServiceExtensions
 
         // After AddTenantDbContext's migration initializer: the host runs tenant initializers in registration order.
         services.AddScoped<StarterPolicySeeder>();
+        services.AddScoped<StarterPolicyUpgrader>();
         services.AddSingleton<ITenantInitializer, StarterPolicyInitializer>();
+
+        // The checks read the post (Content), its fields and displays (DynamicFields) and its images (Storage) through
+        // the gateway, as the caller.
+        services.AddHttpContextAccessor();
+        services.AddHttpClient(SeoGateway.ClientName, http => http.Timeout = TimeSpan.FromSeconds(20));
+        services.AddScoped<SeoGateway>();
+        services.AddScoped<IPostSource, ContentPostSource>();
+        services.AddScoped<IRenderCatalogSource, GatewayRenderCatalogSource>();
+        services.AddScoped<IImageSource, StorageImageSource>();
         return services;
     }
 }

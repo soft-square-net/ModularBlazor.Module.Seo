@@ -10,6 +10,9 @@ public interface IPolicyHistory
 
     /// <summary>One stored version, or null when the tenant has no such version.</summary>
     Task<PolicySnapshot?> GetAsync(int version, CancellationToken ct);
+
+    /// <summary>Whether a version was saved by <paramref name="savedBy"/> with exactly <paramref name="comment"/>.</summary>
+    Task<bool> HasVersionAsync(string savedBy, string comment, CancellationToken ct);
 }
 
 /// <summary>

@@ -32,6 +32,7 @@ public static class RuleGroups
     public const string Images = "images";
     public const string Title = "title";
     public const string Description = "description";
+    public const string Social = "social";
     public const string Body = "body";
     public const string Links = "links";
     public const string Address = "address";
@@ -40,7 +41,7 @@ public static class RuleGroups
     public const string Page = "page";
 
     /// <summary>The order the policy page shows them in; rules of other modules come last, in their own group.</summary>
-    public static IReadOnlyList<string> All { get; } = [Images, Title, Description, Body, Links, Address, Translations, Trust, Page];
+    public static IReadOnlyList<string> All { get; } = [Images, Title, Description, Social, Body, Links, Address, Translations, Trust, Page];
 }
 
 public static class LimitUnits
@@ -54,12 +55,27 @@ public static class LimitUnits
 
 /// <summary>
 /// The built-in page rules (page-rules.md, design.md "Built-in rules"), with the starter policy's levels and limits.
-/// The checks themselves come in wave 3a; the policy only names them. Rules of other modules are added the same way
+/// The checks that measure them are in UseCases/Checks (wave 3a); a rule without one is reported as not checked yet. Rules of other modules are added the same way
 /// later (an assembly attribute, design.md "Rules from other modules"); a policy may already name them, and they are
 /// shown as unavailable until their module is installed.
 /// </summary>
 public static class RuleCatalog
 {
+    /// <summary>
+    /// Starter limits per language (page-rules.md, "Starter policy"; wave 3a). Arabic is drawn about a fifth narrower than
+    /// English at the same font (0.35 em a character against 0.44, Arial): 160 English characters fill Google's 920 px,
+    /// 200 Arabic ones do. So the description's character limits are wider in Arabic, and its pixel limit stays the same.
+    /// Titles are measured in pixels only, Arabic with its own joined letter widths (TextMeasure), so they need no override.
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>> StarterLanguageLimits { get; } =
+        new Dictionary<string, IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>>
+        {
+            ["description-length"] = new Dictionary<string, IReadOnlyDictionary<string, int>>
+            {
+                ["ar"] = new Dictionary<string, int> { ["minChars"] = 60, ["maxChars"] = 200 }
+            }
+        };
+
     /// <summary>The post kinds' starter minimum length (page-rules.md, "Body"): every other kind takes the rule's own.</summary>
     public static IReadOnlyDictionary<string, int> StarterMinimumWords { get; } = new Dictionary<string, int>
     {
@@ -94,6 +110,9 @@ public static class RuleCatalog
         Rule("lead-image-width", RuleGroups.Images, "Lead image too small for large previews",
             "The lead image is narrower than large previews (Discover, social cards) need.", SeoLevel.Warning,
             [Limit("minWidth", "Narrowest", LimitUnits.Pixels, 1200)], ["image"]),
+        Rule("lead-image-required", RuleGroups.Images, "No lead image",
+            "The post kind has a lead image and this post has none: search results, Discover and social cards show it.",
+            SeoLevel.Warning, reads: ["image"]),
 
         // Title
         Rule("headline-required", RuleGroups.Title, "No headline", "The post has no headline.", SeoLevel.Blocks, reads: ["headline"]),
@@ -127,6 +146,24 @@ public static class RuleCatalog
         Rule("duplicate-description", RuleGroups.Description, "Duplicate description",
             "Another published post has the same description.", SeoLevel.Warning, reads: ["description"]),
 
+        // Social cards (the two optional sets, each falling back to the SEO values)
+        Rule("og-set", RuleGroups.Social, "Open Graph card",
+            "The card Facebook, LinkedIn, WhatsApp and Telegram show (ogTitle, ogDescription, ogImage, else the SEO title, description and lead image) has no image, an image narrower than the limit, or a title or description longer than the limit.",
+            SeoLevel.Warning,
+            [
+                Limit("maxTitleChars", "Longest title", LimitUnits.Characters, 90),
+                Limit("maxDescriptionChars", "Longest description", LimitUnits.Characters, 200),
+                Limit("minImageWidth", "Narrowest image", LimitUnits.Pixels, 1200)
+            ], ["ogTitle", "ogDescription", "ogImage", "seoTitle", "headline", "description", "image"]),
+        Rule("x-set", RuleGroups.Social, "X card",
+            "The card X shows (xTitle, xDescription, xImage, else the Open Graph card) has no image, an image narrower than the limit, or a title or description longer than the limit.",
+            SeoLevel.Warning,
+            [
+                Limit("maxTitleChars", "Longest title", LimitUnits.Characters, 70),
+                Limit("maxDescriptionChars", "Longest description", LimitUnits.Characters, 200),
+                Limit("minImageWidth", "Narrowest image", LimitUnits.Pixels, 600)
+            ], ["xTitle", "xDescription", "xImage", "ogTitle", "ogDescription", "ogImage"]),
+
         // Body
         Rule("body-min-words", RuleGroups.Body, "Thin content",
             "The body has fewer words than the post kind's minimum (Arabic words are split on spaces only).", SeoLevel.Warning,
@@ -159,8 +196,8 @@ public static class RuleCatalog
 
         // Translations
         Rule("translation-complete", RuleGroups.Translations, "Translation incomplete",
-            "A translation has no headline, description or slug of its own.", SeoLevel.Warning,
-            reads: ["headline", "description", "slug"]),
+            "A translation has no headline, description or slug of its own, or leaves out a social card text the original has.",
+            SeoLevel.Warning, reads: ["headline", "description", "slug", "ogTitle", "ogDescription", "xTitle", "xDescription"]),
 
         // Authors and trust
         Rule("author-required", RuleGroups.Trust, "No author",

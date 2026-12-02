@@ -1,0 +1,139 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using soft.square.net.WebApi.Contracts.Publishing;
+using soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
+using soft.square.net.WebApi.Modules.Seo.Tests.Checks;
+
+namespace soft.square.net.WebApi.Modules.Seo.IntegrationTests.Checks;
+
+/// <summary><c>POST /api/seo/check</c> and the publish check, end to end: the gateway faked, everything else real.</summary>
+public sealed class CheckEndpointTests : IAsyncLifetime
+{
+    private CheckHost _host = null!;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync() => _host = await CheckHost.StartAsync();
+
+    public async ValueTask DisposeAsync() => await _host.DisposeAsync();
+
+    private static PolicyDocument Policy(string rule, SeoLevel level)
+    {
+        var starter = StarterPolicy.Create();
+        return starter with { Rules = [.. starter.Rules.Select(r => r.Rule == rule ? r with { Level = level } : r)] };
+    }
+
+    private async Task<HttpResponseMessage> CheckAsync(object body, string? authorization = FakeGateway.Reader) =>
+        await _host.Client(authorization).PostAsJsonAsync("/api/seo/check", body, Ct);
+
+    [Fact]
+    public async Task A_good_post_passes_with_the_stored_policy_version()
+    {
+        await _host.StoreAsync(StarterPolicy.Create());
+
+        var response = await CheckAsync(new { postId = "42" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        var root = json.RootElement;
+        root.GetProperty("policyVersion").GetInt32().ShouldBe(1);
+        root.GetProperty("passed").GetBoolean().ShouldBeTrue();
+        root.GetProperty("post").GetProperty("id").GetString().ShouldBe("42");
+        root.GetProperty("post").GetProperty("version").GetInt32().ShouldBe(3);
+        root.GetProperty("post").GetProperty("culture").GetString().ShouldBe("en");
+        root.GetProperty("post").GetProperty("kind").GetString().ShouldBe("post.news");
+        root.GetProperty("findings").EnumerateArray().Where(f => f.GetProperty("level").GetString() == "blocks").ShouldBeEmpty();
+        root.TryGetProperty("notChecked", out _).ShouldBeTrue();
+        root.TryGetProperty("checkedAt", out _).ShouldBeTrue();
+        // Content was asked as the caller, with their tenant.
+        _host.Gateway.Requests.ShouldContain(("GET", "/api/content/posts/42", FakeGateway.Reader, "acme"));
+    }
+
+    [Fact]
+    public async Task A_finding_says_what_where_and_how_much()
+    {
+        await _host.StoreAsync(Policy("lead-image-alt", SeoLevel.Blocks));
+        _host.Gateway.Post = TestPosts.Post(TestPosts.GoodValues().With(("imageAlt", null)), TestPosts.GoodBody());
+
+        var response = await CheckAsync(new { postId = "42", version = 3, culture = "en" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        json.RootElement.GetProperty("passed").GetBoolean().ShouldBeFalse();
+        var finding = json.RootElement.GetProperty("findings").EnumerateArray().First();
+        finding.GetProperty("rule").GetString().ShouldBe("lead-image-alt");
+        finding.GetProperty("level").GetString().ShouldBe("blocks");
+        finding.GetProperty("message").GetString().ShouldNotBeNullOrEmpty();
+        finding.GetProperty("fix").GetString().ShouldNotBeNullOrEmpty();
+        finding.GetProperty("where").GetProperty("property").GetString().ShouldBe("imageAlt");
+        finding.GetProperty("where").GetProperty("culture").GetString().ShouldBe("en");
+    }
+
+    [Fact]
+    public async Task A_post_the_caller_may_not_read_is_not_found()
+    {
+        _host.Gateway.Post = TestPosts.Good() with { Id = 43 };
+
+        (await CheckAsync(new { postId = "42" })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_language_the_post_is_not_in_is_a_bad_request()
+    {
+        (await CheckAsync(new { postId = "42", culture = "fr" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task A_bad_culture_is_a_bad_request_and_asks_Content_nothing()
+    {
+        (await CheckAsync(new { postId = "42", culture = "en/../x" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        _host.Gateway.Requests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Content_down_is_service_unavailable()
+    {
+        _host.Gateway.ContentDown = true;
+
+        (await CheckAsync(new { postId = "42" })).StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+    }
+
+    [Fact]
+    public async Task Signed_out_is_unauthorized()
+    {
+        (await CheckAsync(new { postId = "42" }, authorization: null)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    // ---- The publish check (IPublishCheck), as Content's publish step asks it ----
+
+    [Fact]
+    public async Task A_rule_the_stored_policy_sets_to_blocks_stops_publishing()
+    {
+        await _host.StoreAsync(Policy("lead-image-alt", SeoLevel.Blocks));
+        _host.Gateway.Post = TestPosts.Post(TestPosts.GoodValues().With(("imageAlt", null)), TestPosts.GoodBody());
+
+        var response = await _host.Client().PostAsJsonAsync("/publish", new PublishCheckRequest("42", 3, ["en"]), Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var result = (await response.Content.ReadFromJsonAsync<PublishCheckResult[]>(Ct)).ShouldHaveSingleItem();
+        result.Passed.ShouldBeFalse();
+        var block = result.Findings.Single(f => f.Level == PublishCheckLevel.Blocks);
+        block.Rule.ShouldBe("lead-image-alt");
+        block.Where.ShouldBe(new PublishFindingWhere(null, "imageAlt", "en"));
+    }
+
+    [Fact]
+    public async Task The_same_rule_at_warning_lets_the_post_publish()
+    {
+        await _host.StoreAsync(Policy("lead-image-alt", SeoLevel.Warning));
+        _host.Gateway.Post = TestPosts.Post(TestPosts.GoodValues().With(("imageAlt", null)), TestPosts.GoodBody());
+
+        var response = await _host.Client().PostAsJsonAsync("/publish", new PublishCheckRequest("42", 3, ["en"]), Ct);
+
+        var result = (await response.Content.ReadFromJsonAsync<PublishCheckResult[]>(Ct)).ShouldHaveSingleItem();
+        result.Passed.ShouldBeTrue();
+        result.Findings.ShouldContain(f => f.Rule == "lead-image-alt" && f.Level == PublishCheckLevel.Warning);
+    }
+}

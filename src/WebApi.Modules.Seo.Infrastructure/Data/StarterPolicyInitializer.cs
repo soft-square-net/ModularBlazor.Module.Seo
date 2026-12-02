@@ -10,7 +10,8 @@ namespace soft.square.net.WebApi.Modules.Seo.Infrastructure.Data;
 /// Gives every tenant the module serves a stored policy: the starter policy as version 1
 /// (<see cref="StarterPolicySeeder"/>). The host runs it for every active tenant when the module loads, and for a
 /// tenant when it is added or re-activated, after the migrations (it is registered after them) and before the module
-/// serves that tenant. When another replica seeded the same tenant first, its version 1 stands.
+/// serves that tenant. When another replica seeded the same tenant first, its version 1 stands. A policy seeded before
+/// wave 3a then gets the starter limits per language as its next version, once (<see cref="StarterPolicyUpgrader"/>).
 /// </summary>
 public sealed class StarterPolicyInitializer(IServiceProvider services, ILogger<StarterPolicyInitializer> log) : ITenantInitializer
 {
@@ -27,6 +28,19 @@ public sealed class StarterPolicyInitializer(IServiceProvider services, ILogger<
             // Another replica saved version 1 at the same time (the unique tenant index refused this one): fine.
             // Anything else fails the initialization, which the host retries on the tenant's next request.
             if (!await HasPolicyAsync(tenant, ct)) throw;
+        }
+
+        // A policy seeded before wave 3a gets the starter limits per language, once (StarterPolicyUpgrader).
+        await using var upgrade = services.CreateTenantScope(tenant);
+        try
+        {
+            if (await upgrade.ServiceProvider.GetRequiredService<StarterPolicyUpgrader>().UpgradeAsync(ct) is { } version)
+                log.LogInformation("Saved the starter limits per language as SEO policy version {Version} for tenant {Tenant}", version, tenant.Id);
+        }
+        catch (DbUpdateException)
+        {
+            // Another replica upgraded, or an editor saved, at the same time (the policy's version is a concurrency
+            // token): the next activation looks again.
         }
     }
 

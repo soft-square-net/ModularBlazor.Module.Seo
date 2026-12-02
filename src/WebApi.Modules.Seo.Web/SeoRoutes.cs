@@ -1,4 +1,5 @@
 using Carter;
+using Checks = soft.square.net.WebApi.Modules.Seo.Web.Checks;
 using Policy = soft.square.net.WebApi.Modules.Seo.Web.Policy;
 using Rules = soft.square.net.WebApi.Modules.Seo.Web.Rules;
 
@@ -24,5 +25,8 @@ public sealed class SeoRoutes : ICarterModule
 
         var rules = app.MapGroup("/rules").WithTags("Rules").AddEndpointFilter<SeoProblemsFilter>();
         Rules.List.Map(rules);
+
+        var check = app.MapGroup("/check").WithTags("Checks").AddEndpointFilter<SeoProblemsFilter>();
+        Checks.Check.Map(check);
     }
 }
