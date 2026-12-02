@@ -34,6 +34,10 @@ Given the rendered body, the post's culture, its concepts (id, label and alterna
 `src/Seo.Linking` is a plain library and its own package (`soft.square.net.Seo.Linking`), with no dependencies beyond
 the BCL, so Content, ContentDesigner, Site, the Readers service and Module.Seo's check can all reference it.
 
+It is published by `.github/workflows/linking-package.yml`: a `v*` tag (`v1.0.0-preview.1` → package version
+`1.0.0-preview.1`) or a manual run tests, packs and pushes it to the soft-square-net GitHub Packages feed (and to
+nuget.org when `NUGET_API_KEY` is set). Other runs pack a `1.0.0-ci.<run>` package kept as an artifact only.
+
 ## Calling it
 
 ```csharp
