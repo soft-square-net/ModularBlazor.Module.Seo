@@ -2,7 +2,7 @@ using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 
 namespace soft.square.net.WebApi.Modules.Seo.Web.Policy;
 
-/// <summary>GET /policy: the tenant's current policy (the starter policy, version 0, when it never saved one). Any signed-in member.</summary>
+/// <summary>GET /policy: the tenant's current policy (version 1 is the starter policy, saved when the module was activated). Any signed-in member.</summary>
 public sealed class Get : IEndpoint
 {
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder policy) =>

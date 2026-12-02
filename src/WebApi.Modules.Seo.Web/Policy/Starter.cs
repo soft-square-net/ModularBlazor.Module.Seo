@@ -9,7 +9,7 @@ public sealed class Starter : IEndpoint
         policy.MapGet("/starter", HandleAsync)
             .RequireAuthorization()
             .WithName("Seo_GetStarterPolicy")
-            .WithSummary("The starter SEO policy (version 0).");
+            .WithSummary("The starter SEO policy, as it is today.");
 
     private static async Task<Results<Ok<PolicyDto>, ProblemHttpResult>> HandleAsync(ISender sender, CancellationToken ct) =>
         (await sender.Send(new GetStarterPolicyQuery(), ct)).ToOkResult();

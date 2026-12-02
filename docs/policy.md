@@ -26,7 +26,12 @@ One per tenant (`SeoPolicy`, Core/PolicyAggregate). Its document (`PolicyDocumen
 - **rules**: for each rule, a level, its limits, and overrides per post kind, language, or both;
 - **profiles**: the publication profile per language.
 
-A tenant that never saved one uses the **starter policy** as **version 0**: nothing is stored until the first save.
+When the module is activated for a tenant, it saves the **starter policy** as **version 1**, saved by `seo:starter`
+(the module, shown as "the SEO module") with the comment "The starter policy", and announces it like any save. A
+tenant's initializer does it (`StarterPolicyInitializer`, Infrastructure), after the migrations, for every active tenant
+when the module loads and for a tenant when it is added or re-activated; a tenant that has a policy is left alone, and
+when two replicas seed the same tenant at once the first one's version 1 stands. Should a tenant still have no policy,
+the starter policy is read as version 0 without being saved (`isStarter`), and the first save makes version 1.
 
 ## Rules, levels and limits
 
@@ -89,7 +94,8 @@ The profile is part of the policy document, so it is versioned with the rules an
 
 ## Versions
 
-Each save is the next version, kept forever (`policy_versions`), with who saved it, when, and an optional comment
+Each save is the next version, kept forever (`policy_versions`), with who saved it (a user id; the pages show the
+name through the host's `IUserNameService`, "you" for the signed-in user), when, and an optional comment
 (at most 500 characters). A save names the version it was based on; when another save came first, it is refused
 (409) instead of undoing that change. The policy's `Version` is a concurrency token too, so two saves racing on the
 same version cannot both win. Restoring an old version saves it again as the next version.
@@ -105,12 +111,12 @@ Under `/api/seo`, for a signed-in member of the tenant.
 
 | Method and route | Permission | What it does |
 | --- | --- | --- |
-| `GET /policy` | any member | The current policy (version 0, `isStarter`, when none was saved), with every catalog rule, `newRules` and `unavailableRules` |
+| `GET /policy` | any member | The current policy, with every catalog rule, `newRules` and `unavailableRules` |
 | `PUT /policy` `{ basedOn, rules, profiles, comment }` | `seo.policy` | Save the next version; 400 with every problem, 409 when `basedOn` is not the current version |
 | `GET /policy/starter` | any member | The starter policy as it is today |
 | `GET /policy/resolve?postKind=&language=` | any member | Each rule's level and limits for that kind and language, and the profile in that language |
 | `GET /policy/versions?page=&pageSize=` | any member | The saved versions, newest first (who, when, comment) |
-| `GET /policy/versions/{version}` | any member | One saved version (0: the starter policy) |
+| `GET /policy/versions/{version}` | any member | One saved version (1: the starter policy the module saved) |
 | `GET /rules` | any member | The rule catalog |
 
 `Seo:MaxPageSize` (default 100) caps the page size of the versions.

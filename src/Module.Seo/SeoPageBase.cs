@@ -1,12 +1,15 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.WebAssembly.Authentication;
 using Microsoft.Extensions.Localization;
 using soft.square.net.Module.Seo.Model;
 using soft.square.net.ModularBlazor.Abstractions;
 using soft.square.net.ModularBlazor.Abstractions.MudTail;
 using soft.square.net.ModularBlazor.Abstractions.Shell;
+using soft.square.net.ModularBlazor.Abstractions.Users;
 using soft.square.net.WebApi.Modules.Seo.Client;
 
 namespace soft.square.net.Module.Seo;
@@ -26,6 +29,8 @@ public abstract class SeoPageBase : ComponentBase, IDisposable
     [Inject] protected NavigationManager Nav { get; set; } = default!;
     [Inject] protected IUserPermissions Permissions { get; set; } = default!;
     [Inject] protected IModuleDialogs Dialogs { get; set; } = default!;
+    [Inject] protected IUserNameService UserNames { get; set; } = default!;
+    [Inject] protected AuthenticationStateProvider Auth { get; set; } = default!;
 
     private IStringLocalizer? _l;
     private HttpClient? _http;
@@ -144,6 +149,47 @@ public abstract class SeoPageBase : ComponentBase, IDisposable
 
     private static string? FirstLine(string? text)
         => string.IsNullOrWhiteSpace(text) ? null : text.Split('\n', 2)[0].Trim();
+
+    private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
+
+    /// <summary>The signed-in user's id (the token's subject), once <see cref="LoadNamesAsync"/> ran.</summary>
+    protected string? Me { get; set; }
+
+    /// <summary>
+    /// Looks up the display names of these user ids through the host's <see cref="IUserNameService"/> (one call for a
+    /// page's ids; it never throws), so <see cref="Who"/> shows people by name.
+    /// </summary>
+    protected async Task LoadNamesAsync(IEnumerable<string?> userIds)
+    {
+        if (Me is null)
+        {
+            var user = (await Auth.GetAuthenticationStateAsync()).User;
+            Me = user.FindFirst("sub")?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+        }
+        var wanted = userIds.Where(id => !string.IsNullOrWhiteSpace(id) && id != StarterActor && !_names.ContainsKey(id!)).Distinct().ToList();
+        if (wanted.Count == 0) return;
+        foreach (var (id, name) in await UserNames.ResolveAsync(wanted)) _names[id] = name;
+    }
+
+    /// <summary>Who saved the starter policy when the module was activated for the tenant (Core's SeoPolicy.StarterActor).</summary>
+    public const string StarterActor = "seo:starter";
+
+    /// <summary>
+    /// A person's label: their name, "you" for the signed-in user, the SEO module for the starter policy it saved, or
+    /// "unknown user" with the start of the id for an id that is not (any more) a member of the tenant.
+    /// </summary>
+    protected string Who(string? userId) => userId switch
+    {
+        null or "" => "",
+        StarterActor => L["the SEO module"],
+        _ when userId == Me => _names.TryGetValue(userId, out var mine) ? L["{0} (you)", mine] : L["you"],
+        _ => _names.TryGetValue(userId, out var name) ? name : L["unknown user ({0})", Short(userId)]
+    };
+
+    private const char LeftToRight = (char)0x2066, PopDirection = (char)0x2069; // Unicode LRI and PDI
+
+    /// <summary>The start of an id, as a left-to-right run of its own (so it stays whole in Arabic text).</summary>
+    private static string Short(string id) => LeftToRight + (id.Length > 8 ? id[..8] + "…" : id) + PopDirection;
 
     protected static string When(DateTimeOffset? at) => at?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "";
 }

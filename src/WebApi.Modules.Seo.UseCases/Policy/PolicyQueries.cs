@@ -3,7 +3,7 @@ using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
 
 namespace soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 
-/// <summary>The tenant's current policy (the starter policy, version 0, when it never saved one).</summary>
+/// <summary>The tenant's current policy.</summary>
 public sealed record GetPolicyQuery : IQuery<Result<PolicyDto>>;
 
 public sealed class GetPolicyHandler(PolicyReader reader, IRuleCatalog catalog) : IQueryHandler<GetPolicyQuery, Result<PolicyDto>>
@@ -36,14 +36,13 @@ public sealed class ListPolicyVersionsHandler(IPolicyHistory history, IOptions<S
     }
 }
 
-/// <summary>One saved version of the policy, as it was saved (version 0: the starter policy).</summary>
+/// <summary>One saved version of the policy, as it was saved (version 1: the starter policy the module saved).</summary>
 public sealed record GetPolicyVersionQuery(int Version) : IQuery<Result<PolicyDto>>;
 
 public sealed class GetPolicyVersionHandler(IPolicyHistory history, IRuleCatalog catalog) : IQueryHandler<GetPolicyVersionQuery, Result<PolicyDto>>
 {
     public async ValueTask<Result<PolicyDto>> Handle(GetPolicyVersionQuery query, CancellationToken ct)
     {
-        if (query.Version == 0) return PolicyDto.From(PolicyReader.Starter(catalog), catalog);
         var found = query.Version > 0 ? await history.GetAsync(query.Version, ct) : null;
         return found is null
             ? Result<PolicyDto>.NotFound($"The policy has no version {query.Version}.")

@@ -1,0 +1,38 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using soft.square.net.WebApi.Contracts.Tenancy;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
+
+namespace soft.square.net.WebApi.Modules.Seo.Infrastructure.Data;
+
+/// <summary>
+/// Gives every tenant the module serves a stored policy: the starter policy as version 1
+/// (<see cref="StarterPolicySeeder"/>). The host runs it for every active tenant when the module loads, and for a
+/// tenant when it is added or re-activated, after the migrations (it is registered after them) and before the module
+/// serves that tenant. When another replica seeded the same tenant first, its version 1 stands.
+/// </summary>
+public sealed class StarterPolicyInitializer(IServiceProvider services, ILogger<StarterPolicyInitializer> log) : ITenantInitializer
+{
+    public async Task InitializeAsync(TenantInfo tenant, CancellationToken ct)
+    {
+        await using var scope = services.CreateTenantScope(tenant);
+        var seeder = scope.ServiceProvider.GetRequiredService<StarterPolicySeeder>();
+        try
+        {
+            if (await seeder.SeedAsync(ct)) log.LogInformation("Saved the starter SEO policy as version 1 for tenant {Tenant}", tenant.Id);
+        }
+        catch (DbUpdateException)
+        {
+            // Another replica saved version 1 at the same time (the unique tenant index refused this one): fine.
+            // Anything else fails the initialization, which the host retries on the tenant's next request.
+            if (!await HasPolicyAsync(tenant, ct)) throw;
+        }
+    }
+
+    private async Task<bool> HasPolicyAsync(TenantInfo tenant, CancellationToken ct)
+    {
+        await using var scope = services.CreateTenantScope(tenant);
+        return await scope.ServiceProvider.GetRequiredService<SeoDbContext>().Policies.AnyAsync(ct);
+    }
+}

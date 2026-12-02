@@ -167,14 +167,57 @@ public class PolicyHandlerTests
     }
 
     [Fact]
-    public async Task Version_0_is_the_starter_policy_and_a_missing_version_is_not_found()
+    public async Task Only_stored_versions_can_be_read()
     {
+        var stored = new PolicySnapshot(1, false, SeoPolicy.StarterActor, TestClock.Start, StarterPolicySeeder.Comment, Starter);
+        _history.GetAsync(1, Arg.Any<CancellationToken>()).Returns(stored);
         var handler = new GetPolicyVersionHandler(_history, _catalog);
+        var ct = TestContext.Current.CancellationToken;
 
-        (await handler.Handle(new GetPolicyVersionQuery(0), default)).Value.IsStarter.ShouldBeTrue();
-        (await handler.Handle(new GetPolicyVersionQuery(7), default)).Status.ShouldBe(ResultStatus.NotFound);
-        (await handler.Handle(new GetPolicyVersionQuery(-1), default)).Status.ShouldBe(ResultStatus.NotFound);
-        await _history.DidNotReceive().GetAsync(-1, Arg.Any<CancellationToken>());
+        var first = (await handler.Handle(new GetPolicyVersionQuery(1), ct)).Value;
+        first.Version.ShouldBe(1);
+        first.IsStarter.ShouldBeFalse();
+        first.SavedBy.ShouldBe(SeoPolicy.StarterActor);
+        (await handler.Handle(new GetPolicyVersionQuery(0), ct)).Status.ShouldBe(ResultStatus.NotFound);
+        (await handler.Handle(new GetPolicyVersionQuery(7), ct)).Status.ShouldBe(ResultStatus.NotFound);
+        (await handler.Handle(new GetPolicyVersionQuery(-1), ct)).Status.ShouldBe(ResultStatus.NotFound);
+        await _history.DidNotReceive().GetAsync(0, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_seed_saves_the_starter_policy_as_version_1_once()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var seeder = new StarterPolicySeeder(_policies, _catalog, _events, _clock);
+        _policies.AnyAsync(Arg.Any<ISpecification<SeoPolicy>>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        (await seeder.SeedAsync(ct)).ShouldBeTrue();
+
+        await _policies.Received(1).AddAsync(Arg.Is<SeoPolicy>(p => p.Version == 1 && p.UpdatedBy == SeoPolicy.StarterActor
+            && p.Versions.Single().Comment == StarterPolicySeeder.Comment), Arg.Any<CancellationToken>());
+        _events.Received(1).Publish(SeoEvents.PolicyChanged,
+            Arg.Is<PolicyChanged>(e => e.Version == 1 && e.ChangedBy == SeoPolicy.StarterActor && e.Languages.Count == 0),
+            SeoEvents.PolicySubject);
+
+        _policies.ClearReceivedCalls();
+        _events.ClearReceivedCalls();
+        _policies.AnyAsync(Arg.Any<ISpecification<SeoPolicy>>(), Arg.Any<CancellationToken>()).Returns(true);
+
+        (await seeder.SeedAsync(ct)).ShouldBeFalse();
+
+        await _policies.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        _events.DidNotReceiveWithAnyArgs().Publish(default!, default!, default!);
+    }
+
+    [Fact]
+    public async Task The_seeded_version_1_is_edited_like_any_other()
+    {
+        Stored(SeoPolicy.Create(Starter, RuleCatalog.Find, SeoPolicy.StarterActor, TestClock.Start, StarterPolicySeeder.Comment));
+
+        var result = await Save.Handle(new SavePolicyCommand(1, WithProfiles("ar"), null), TestContext.Current.CancellationToken);
+
+        result.Value.Version.ShouldBe(2);
+        result.Value.SavedBy.ShouldBe("user-1");
     }
 
     [Theory]

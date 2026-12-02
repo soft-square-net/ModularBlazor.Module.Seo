@@ -25,6 +25,9 @@ public sealed class SeoDatabase : IDisposable
 
     public SeoDbContext For(string? tenantId) => new(_options, new TestTenant(tenantId));
 
+    /// <summary>A context for whatever tenant <paramref name="tenant"/> names (a tenant scope's context).</summary>
+    public SeoDbContext For(ITenantContext tenant) => new(_options, tenant);
+
     public void Dispose() => _connection.Dispose();
 
     private sealed class TestTenant(string? id) : ITenantContext

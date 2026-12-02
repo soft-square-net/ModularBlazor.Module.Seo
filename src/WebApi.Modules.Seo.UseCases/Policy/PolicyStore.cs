@@ -12,7 +12,10 @@ public interface IPolicyHistory
     Task<PolicySnapshot?> GetAsync(int version, CancellationToken ct);
 }
 
-/// <summary>The tenant's current policy: the stored one, or the starter policy (version 0) when it never saved one.</summary>
+/// <summary>
+/// The tenant's current policy. Every tenant has a stored one (the module saves the starter policy as version 1 when it
+/// is activated for the tenant); should that not have happened, the starter policy is read as version 0, unsaved.
+/// </summary>
 public sealed class PolicyReader(IReadRepository<SeoPolicy> policies, IRuleCatalog catalog)
 {
     public async Task<PolicySnapshot> CurrentAsync(CancellationToken ct)

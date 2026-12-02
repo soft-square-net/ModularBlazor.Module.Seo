@@ -25,7 +25,7 @@
         @if (_viewing is not null)
         {
           <span class="seo-chip seo-chip-warning">@string.Format(L["Viewing version {0}"], _viewing.Version)</span>
-          <span class="seo-muted">@string.Format(L["Saved {0} by {1}."], When(_viewing.SavedAt), _viewing.SavedBy)</span>
+          <span class="seo-muted">@string.Format(L["Saved {0} by {1}."], When(_viewing.SavedAt), Who(_viewing.SavedBy))</span>
           @if (!string.IsNullOrEmpty(_viewing.Comment))
           {
             <span class="seo-muted">“@_viewing.Comment”</span>
@@ -39,7 +39,7 @@
         else if (_current is not null)
         {
           <span class="seo-chip">@string.Format(L["Version {0}"], _current.Version)</span>
-          <span class="seo-muted">@string.Format(L["Saved {0} by {1}."], When(_current.SavedAt), _current.SavedBy)</span>
+          <span class="seo-muted">@string.Format(L["Saved {0} by {1}."], When(_current.SavedAt), Who(_current.SavedBy))</span>
         }
         @if (Changed)
         {
@@ -242,7 +242,7 @@
                 <tr @key="v.Version">
                   <td>@v.Version</td>
                   <td><bdi dir="ltr">@When(v.SavedAt)</bdi></td>
-                  <td><bdi>@v.SavedBy</bdi></td>
+                  <td><bdi>@Who(v.SavedBy)</bdi></td>
                   <td>@v.Comment</td>
                   <td>
                     <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => OpenVersionAsync(v.Version)" disabled="@Busy">@L["Open"]</button>
@@ -308,6 +308,7 @@
       if (_current.NewRules.Count > 0)
         _notes.Add(string.Format(L["{0} rules were added since this version was saved; they are shown at their starter setting until you save."], _current.NewRules.Count));
       _history = await Api.ListPolicyVersionsAsync(1, 20);
+      await LoadNamesAsync([_current.SavedBy, .. _history.Items.Select(v => v.SavedBy)]);
     });
   }
 
@@ -374,6 +375,7 @@
     {
       var found = await Api.GetPolicyVersionAsync(version);
       _viewing = found.Version == _current?.Version ? null : found;
+      await LoadNamesAsync([found.SavedBy]);
       Show(PolicyForm.From(found, _catalog));
       if (_viewing is not null) _comment = string.Format(L["Back to version {0}"], found.Version);
     });
@@ -387,6 +389,7 @@
     {
       var next = await Api.ListPolicyVersionsAsync(shown.Items.Count / 20 + 1, 20);
       _history = new PolicyVersionPage { Items = [.. shown.Items, .. next.Items], Page = next.Page, PageSize = next.PageSize, Total = next.Total };
+      await LoadNamesAsync(next.Items.Select(v => v.SavedBy));
     });
   }
 

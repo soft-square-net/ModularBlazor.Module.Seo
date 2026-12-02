@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Seo.Infrastructure.Data;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
@@ -20,6 +21,10 @@ public static class InfrastructureServiceExtensions
         services.AddTenantDbContext<SeoDbContext>();
         services.AddIntegrationEvents<SeoDbContext>(o => o.Source = "seo");
         services.AddScoped<IPolicyHistory, PolicyHistory>();
+
+        // After AddTenantDbContext's migration initializer: the host runs tenant initializers in registration order.
+        services.AddScoped<StarterPolicySeeder>();
+        services.AddSingleton<ITenantInitializer, StarterPolicyInitializer>();
         return services;
     }
 }

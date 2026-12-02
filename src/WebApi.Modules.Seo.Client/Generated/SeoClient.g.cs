@@ -50,7 +50,7 @@ namespace soft.square.net.WebApi.Modules.Seo.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// The starter SEO policy (version 0).
+        /// The starter SEO policy, as it is today.
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="SeoApiException">A server side error occurred.</exception>
@@ -279,7 +279,7 @@ namespace soft.square.net.WebApi.Modules.Seo.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// The starter SEO policy (version 0).
+        /// The starter SEO policy, as it is today.
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="SeoApiException">A server side error occurred.</exception>

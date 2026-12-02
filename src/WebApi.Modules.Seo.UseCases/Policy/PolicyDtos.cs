@@ -35,7 +35,7 @@ public sealed record PolicyDto(
     }
 }
 
-/// <summary>A version of the policy as stored (or the starter policy, version 0).</summary>
+/// <summary>A version of the policy as stored (version 0: the starter policy, not stored).</summary>
 public sealed record PolicySnapshot(int Version, bool IsStarter, string? SavedBy, DateTimeOffset? SavedAt, string? Comment, PolicyDocument Policy);
 
 /// <summary>One line of the policy's history.</summary>
@@ -45,7 +45,7 @@ public sealed record PolicyVersionSummary(int Version, string SavedBy, DateTimeO
 public sealed record PolicyVersionPage(IReadOnlyList<PolicyVersionSummary> Items, int Page, int PageSize, int Total);
 
 /// <summary>The policy's rules for one post kind and language: what a check of such a post uses.</summary>
-/// <param name="Version">The policy version they come from (0: the starter policy).</param>
+/// <param name="Version">The policy version they come from (1 is the starter policy the module saved).</param>
 /// <param name="PostKind">The post kind asked for, or null for none in particular.</param>
 /// <param name="Language">The language asked for, or null for none in particular.</param>
 /// <param name="Rules">Every rule with its level and limits there.</param>

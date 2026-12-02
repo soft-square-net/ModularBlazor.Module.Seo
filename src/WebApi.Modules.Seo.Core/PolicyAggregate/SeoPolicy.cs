@@ -3,13 +3,17 @@ namespace soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
 /// <summary>
 /// A tenant's SEO policy: the current version, and every version saved before it (<see cref="PolicyVersion"/>, never
 /// changed once written), so a check can name the version it used and the history says who changed what and when.
-/// One per tenant. A tenant that never saved one has none: it uses the starter policy, as version 0.
+/// One per tenant: version 1 is the starter policy, saved by <see cref="StarterActor"/> when the module is activated
+/// for the tenant.
 /// <para>The aggregate is saved with its newest version only (the history is not loaded to add to it); its
 /// <see cref="Version"/> is a concurrency token, so two saves based on the same version cannot both win.</para>
 /// </summary>
 public sealed class SeoPolicy : AggregateRoot<int>, ITenantOwned
 {
     public const int CommentMaxLength = 500;
+
+    /// <summary>Who saved the starter policy when the module was activated for the tenant: the module, not a person.</summary>
+    public const string StarterActor = "seo:starter";
 
     private readonly List<PolicyVersion> _versions = [];
 
