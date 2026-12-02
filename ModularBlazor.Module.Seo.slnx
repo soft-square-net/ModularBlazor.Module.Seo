@@ -6,12 +6,14 @@
     <Project Path="src/WebApi.Modules.Seo.Web/WebApi.Modules.Seo.Web.csproj" />
     <Project Path="src/WebApi.Modules.Seo.Client/WebApi.Modules.Seo.Client.csproj" />
     <Project Path="src/Module.Seo/Module.Seo.csproj" />
+    <Project Path="src/Seo.Linking.Rendering/Seo.Linking.Rendering.csproj" />
     <Project Path="src/Seo.Linking/Seo.Linking.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WebApi.Modules.Seo.UnitTests/WebApi.Modules.Seo.UnitTests.csproj" />
     <Project Path="tests/WebApi.Modules.Seo.IntegrationTests/WebApi.Modules.Seo.IntegrationTests.csproj" />
     <Project Path="tests/Module.Seo.Tests/Module.Seo.Tests.csproj" />
+    <Project Path="tests/Seo.Linking.Rendering.Tests/Seo.Linking.Rendering.Tests.csproj" />
     <Project Path="tests/Seo.Linking.Tests/Seo.Linking.Tests.csproj" />
   </Folder>
 </Solution>

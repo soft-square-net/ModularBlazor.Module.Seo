@@ -27,7 +27,7 @@ public sealed class SeoModule : IRuntimeModule
             ["Seo:MaxPageSize"] = "100", ["Seo:ApiBaseUrl"] = "http://localhost:5080", ["Seo:CheckCacheMinutes"] = "5"
         },
         Permissions = SeoPermissions.All,
-        // Integration event patterns this module handles: none yet (Content's events come with the address index).
+        // Integration event patterns this module handles: Content's publication events, for the link graph (wave 6c).
         Subscriptions = SeoEvents.Subscriptions,
         // Content asks it before publishing a post version (IPublishCheck, registered in the module's services).
         Providers = [new ModuleProvider(ProviderContracts.PublishCheck, SeoPublishCheck.ProviderKey)]

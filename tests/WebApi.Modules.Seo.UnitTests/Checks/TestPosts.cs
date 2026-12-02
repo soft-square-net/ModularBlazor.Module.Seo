@@ -8,6 +8,7 @@ using soft.square.net.DynamicFields.Rendering;
 using soft.square.net.DynamicFields.Rendering.Catalog;
 using soft.square.net.DynamicFields.Rendering.Host;
 using soft.square.net.DynamicFields.Rendering.Model;
+using soft.square.net.Seo.Linking.Rendering;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
 using soft.square.net.WebApi.Modules.Seo.UseCases;
@@ -37,7 +38,9 @@ public static class TestPosts
         P("author", PropertyKind.Text, "author"),
         P("datePublished", PropertyKind.DateTime, "datePublished"),
         P("seoTitle", PropertyKind.Text), P("ogTitle", PropertyKind.Text), P("ogDescription", PropertyKind.Text), P("ogImage", PropertyKind.Asset),
-        P("xTitle", PropertyKind.Text), P("xDescription", PropertyKind.Text), P("xImage", PropertyKind.Asset)
+        P("xTitle", PropertyKind.Text), P("xDescription", PropertyKind.Text), P("xImage", PropertyKind.Asset),
+        new RenderProperty("keywords", "keywords", PropertyKind.Keyword, true, "keywords"),
+        new RenderProperty("about", "about", PropertyKind.Keyword, true, "about")
     ], [.. Blocks.Where(b => b != "block.section").Select(b => new RenderChildRule(b, 1))], CanBeRoot: true, UrlPrefix: "news");
 
     /// <summary>Every field at version 1.</summary>
@@ -158,8 +161,22 @@ public static class TestPosts
 }
 
 /// <summary>Content, DynamicFields and Storage for a checker, in memory.</summary>
-public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSource
+public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSource, IConceptSource
 {
+    /// <summary>Keywords' concepts by id (the check's keyword links); <see cref="KeywordsDown"/>: Keywords does not answer.</summary>
+    public Dictionary<string, PostConcept> Concepts { get; set; } = new(StringComparer.Ordinal);
+    public bool KeywordsDown { get; set; }
+    public int ConceptReads { get; private set; }
+
+    public Task<IReadOnlyList<PostConcept>?> ConceptsAsync(IReadOnlyCollection<string> ids, CancellationToken ct)
+    {
+        ConceptReads++;
+        return Task.FromResult<IReadOnlyList<PostConcept>?>(KeywordsDown ? null : [.. ids.Where(Concepts.ContainsKey).Select(id => Concepts[id])]);
+    }
+
+    /// <summary>The related posts seo.related lists (the module's index, in the module).</summary>
+    public List<RelatedPost> Related { get; set; } = [];
+
     public SourcePost? Post { get; set; }
     public PostReadStatus Status { get; set; } = PostReadStatus.Found;
     public RenderCatalog Catalog { get; set; } = TestPosts.Catalog();
@@ -183,8 +200,14 @@ public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSourc
         return Task.FromResult(Catalog.Field(key, version));
     }
 
-    public Task<IReadOnlyList<DisplayResolution>> ResolveAsync(IReadOnlyList<DisplayRequest> requests, CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<DisplayResolution>>([.. requests.Select(r => new DisplayResolution(r.Field, r.Version, r.Display, true, []))]);
+    /// <summary>Every display asked of DynamicFields (the studio's check asks for drafts).</summary>
+    public List<DisplayRequest> Resolved { get; } = [];
+
+    public Task<IReadOnlyList<DisplayResolution>> ResolveAsync(IReadOnlyList<DisplayRequest> requests, CancellationToken ct = default)
+    {
+        Resolved.AddRange(requests);
+        return Task.FromResult<IReadOnlyList<DisplayResolution>>([.. requests.Select(r => new DisplayResolution(r.Field, r.Version, r.Display, true, []))]);
+    }
 
     public Task<IReadOnlyDictionary<string, RenderImage>> ImagesAsync(IReadOnlyCollection<string> fileIds, CancellationToken ct) =>
         Task.FromResult<IReadOnlyDictionary<string, RenderImage>>(fileIds.Where(Images.ContainsKey).ToDictionary(id => id, id => Images[id]));
@@ -193,7 +216,7 @@ public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSourc
 
     /// <summary>A checker over these sources, the given policy (none stored: the starter policy) and tenant.</summary>
     public PostChecker Checker(PolicyDocument? policy = null, string tenant = "acme", IMemoryCache? cache = null, int cacheMinutes = 5,
-        IReadRepository<SeoPolicy>? policies = null, IEnumerable<IPageRule>? rules = null)
+        IReadRepository<SeoPolicy>? policies = null, IEnumerable<IPageRule>? rules = null, IRenderCatalogSource? catalogs = null)
     {
         IRuleCatalog catalog = new BuiltInRuleCatalog();
         if (policies is null)
@@ -205,10 +228,18 @@ public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSourc
         var tenants = Substitute.For<ITenantContext>();
         tenants.Tenant.Returns(new TenantInfo(tenant, tenant, TenantStatus.Active, [], "", ""));
         tenants.TenantId.Returns(tenant);
-        var services = new ServiceCollection().AddLogging().BuildServiceProvider();
-        return new PostChecker(this, this, this, new DisplayPageRenderer(services, NullLoggerFactory.Instance),
-            new PolicyReader(policies, catalog), catalog, rules ?? BuiltInPageRules.All, cache ?? new MemoryCache(new MemoryCacheOptions()), tenants,
+        // As in the module: the keyword-link hook and seo.related's source, in the render's services.
+        var services = new ServiceCollection().AddLogging().AddSeoRendering()
+            .AddSingleton<IRelatedPostSource>(new ListedRelatedPosts(this)).BuildServiceProvider();
+        return new PostChecker(this, catalogs ?? this, this, this, new DisplayPageRenderer(services, NullLoggerFactory.Instance),
+            services.GetRequiredService<SeoRenderScope>(), new PolicyReader(policies, catalog), catalog, rules ?? BuiltInPageRules.All, cache ?? new MemoryCache(new MemoryCacheOptions()), tenants,
             Options.Create(new SeoOptions { CheckCacheMinutes = cacheMinutes }), new FixedTime(), NullLogger<PostChecker>.Instance);
+    }
+
+    private sealed class ListedRelatedPosts(TestSources sources) : IRelatedPostSource
+    {
+        public Task<IReadOnlyList<RelatedPost>> RelatedAsync(RelatedPostsQuery query, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<RelatedPost>>([.. sources.Related.Take(query.Limit)]);
     }
 
     private sealed class FixedTime : TimeProvider

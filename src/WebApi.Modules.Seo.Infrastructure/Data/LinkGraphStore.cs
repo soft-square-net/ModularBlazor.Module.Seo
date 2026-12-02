@@ -1,0 +1,106 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using soft.square.net.WebApi.Modules.Seo.Core.LinkGraph;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Links;
+
+namespace soft.square.net.WebApi.Modules.Seo.Infrastructure.Data;
+
+/// <summary>
+/// The link graph, the index of published posts and the cornerstones over <see cref="SeoDbContext"/> (the tenant filter
+/// is the context's). Reads that are only shown are not tracked; the ones a caller changes are.
+/// </summary>
+public sealed class LinkGraphStore(SeoDbContext db) : ILinkGraphStore
+{
+    public Task<IndexedPost?> PostAsync(int postId, CancellationToken ct) =>
+        db.IndexedPosts.FirstOrDefaultAsync(p => p.PostId == postId, ct);
+
+    public async Task<IReadOnlyList<IndexedPost>> PostsAsync(IReadOnlyCollection<int> postIds, CancellationToken ct)
+    {
+        if (postIds.Count == 0) return [];
+        var ids = postIds.Distinct().ToList();
+        return await db.IndexedPosts.AsNoTracking().Where(p => ids.Contains(p.PostId)).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<IndexedPost>> PostsByIdsAsync(IReadOnlyCollection<string> ids, CancellationToken ct)
+    {
+        if (ids.Count == 0) return [];
+        var numbers = ids.Select(i => int.TryParse(i, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0).Where(n => n > 0).Distinct().ToList();
+        var publicIds = ids.Distinct(StringComparer.Ordinal).ToList();
+        return await db.IndexedPosts.AsNoTracking().Where(p => numbers.Contains(p.PostId) || publicIds.Contains(p.PublicId)).ToListAsync(ct);
+    }
+
+    public void Add(IndexedPost post) => db.IndexedPosts.Add(post);
+
+    public async Task ReplaceAsync(int postId, IReadOnlyList<IndexedPage> pages, IReadOnlyList<IndexedConcept> concepts, IReadOnlyList<PostLink> links,
+        CancellationToken ct)
+    {
+        db.IndexedPages.RemoveRange(await db.IndexedPages.Where(p => p.PostId == postId).ToListAsync(ct));
+        db.IndexedConcepts.RemoveRange(await db.IndexedConcepts.Where(c => c.PostId == postId).ToListAsync(ct));
+        db.Links.RemoveRange(await db.Links.Where(l => l.PostId == postId).ToListAsync(ct));
+        db.IndexedPages.AddRange(pages);
+        db.IndexedConcepts.AddRange(concepts);
+        db.Links.AddRange(links);
+    }
+
+    public async Task RemoveAsync(int postId, CancellationToken ct)
+    {
+        await ReplaceAsync(postId, [], [], [], ct);
+        if (await PostAsync(postId, ct) is { } post) db.IndexedPosts.Remove(post);
+    }
+
+    public async Task<IReadOnlyDictionary<string, int>> PostsByPathAsync(IReadOnlyCollection<string> paths, CancellationToken ct)
+    {
+        if (paths.Count == 0) return new Dictionary<string, int>();
+        var list = paths.Distinct(StringComparer.Ordinal).ToList();
+        var pages = await db.IndexedPages.AsNoTracking().Where(p => list.Contains(p.Path)).Select(p => new { p.Path, p.PostId }).ToListAsync(ct);
+        return pages.GroupBy(p => p.Path, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().PostId, StringComparer.Ordinal);
+    }
+
+    public async Task<IReadOnlyList<PostLink>> LinksToPathsAsync(IReadOnlyCollection<string> paths, CancellationToken ct)
+    {
+        if (paths.Count == 0) return [];
+        var list = paths.Distinct(StringComparer.Ordinal).ToList();
+        return await db.Links.Where(l => l.Path != null && list.Contains(l.Path)).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<PostLink>> LinksToPostAsync(int postId, CancellationToken ct) =>
+        await db.Links.Where(l => l.TargetPostId == postId).OrderBy(l => l.PostId).ThenBy(l => l.Id).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<PostLink>> LinksFromAsync(int postId, CancellationToken ct) =>
+        await db.Links.AsNoTracking().Where(l => l.PostId == postId).OrderBy(l => l.Culture).ThenBy(l => l.Id).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<IndexedPage>> PagesAsync(IReadOnlyCollection<int> postIds, CancellationToken ct)
+    {
+        if (postIds.Count == 0) return [];
+        var ids = postIds.Distinct().ToList();
+        return await db.IndexedPages.AsNoTracking().Where(p => ids.Contains(p.PostId)).OrderBy(p => p.Id).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<IndexedConcept>> ConceptsAsync(IReadOnlyCollection<int> postIds, CancellationToken ct)
+    {
+        if (postIds.Count == 0) return [];
+        var ids = postIds.Distinct().ToList();
+        return await db.IndexedConcepts.AsNoTracking().Where(c => ids.Contains(c.PostId)).OrderBy(c => c.Id).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<int>> PostsNamingAsync(IReadOnlyCollection<string> conceptIds, int take, CancellationToken ct)
+    {
+        if (conceptIds.Count == 0) return [];
+        var ids = conceptIds.Distinct(StringComparer.Ordinal).ToList();
+        var naming = db.IndexedConcepts.Where(c => ids.Contains(c.ConceptId)).Select(c => c.PostId).Distinct();
+        return await db.IndexedPosts.AsNoTracking().Where(p => naming.Contains(p.PostId))
+            .OrderByDescending(p => p.PublishedAt).ThenByDescending(p => p.PostId).Take(take).Select(p => p.PostId).ToListAsync(ct);
+    }
+
+    public Task<Cornerstone?> CornerstoneAsync(int postId, CancellationToken ct) =>
+        db.Cornerstones.FirstOrDefaultAsync(c => c.PostId == postId, ct);
+
+    public async Task<IReadOnlyList<Cornerstone>> CornerstonesAsync(CancellationToken ct) =>
+        await db.Cornerstones.AsNoTracking().OrderByDescending(c => c.MarkedAt).ToListAsync(ct);
+
+    public void Add(Cornerstone cornerstone) => db.Cornerstones.Add(cornerstone);
+
+    public void Remove(Cornerstone cornerstone) => db.Cornerstones.Remove(cornerstone);
+
+    public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+}

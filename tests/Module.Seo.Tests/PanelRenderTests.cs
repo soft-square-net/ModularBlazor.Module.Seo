@@ -66,7 +66,7 @@ public class PanelRenderTests
 
         calls.ShouldContain("GET api/content/posts/42");
         calls.ShouldContain(c => c.StartsWith("GET api/seo/policy/resolve?postKind=post.news&language=en"));
-        calls.ShouldContain("POST api/seo/check {\"postId\":\"42\",\"version\":3,\"culture\":\"en\"}");
+        calls.ShouldContain("POST api/seo/check {\"postId\":\"42\",\"version\":3,\"culture\":\"en\",\"displays\":null}");
 
         html.ShouldContain("Validate");
         html.ShouldContain("Blocks publishing: 2");
@@ -135,7 +135,7 @@ public class PanelRenderTests
     {
         var (html, calls) = await RenderAsync(culture: "ar", arabic: true, goTo: true);
 
-        calls.ShouldContain("POST api/seo/check {\"postId\":\"42\",\"version\":3,\"culture\":\"ar\"}");
+        calls.ShouldContain("POST api/seo/check {\"postId\":\"42\",\"version\":3,\"culture\":\"ar\",\"displays\":null}");
         html.ShouldContain("dir=\"rtl\" lang=\"ar\"");
         html.ShouldContain("افحص"); // Validate
         html.ShouldContain("نتيجة البحث"); // Search result
@@ -146,8 +146,15 @@ public class PanelRenderTests
 
     // ---- The rendering ----
 
+    [Fact]
+    public async Task In_the_studio_it_checks_with_the_display_drafts()
+    {
+        var (_, calls) = await RenderAsync(culture: null, arabic: false, goTo: true, displays: "draft");
+        calls.ShouldContain("POST api/seo/check {\"postId\":\"42\",\"version\":3,\"culture\":\"en\",\"displays\":\"draft\"}");
+    }
+
     private static async Task<(string Html, List<string> Calls)> RenderAsync(string? culture, bool arabic, bool goTo, string? policy = null,
-        string? post = null)
+        string? post = null, string? displays = null)
     {
         var calls = new List<string>();
         var handler = new FakeApi(calls, culture ?? "en", policy ?? Policy, post ?? Post);
@@ -168,7 +175,7 @@ public class PanelRenderTests
         await using var renderer = new HtmlRenderer(provider, NullLoggerFactory.Instance);
 
         var previous = CultureInfo.CurrentUICulture;
-        var parameters = new Dictionary<string, object?> { ["PostId"] = "42", ["Culture"] = culture };
+        var parameters = new Dictionary<string, object?> { ["PostId"] = "42", ["Culture"] = culture, ["Displays"] = displays };
         if (goTo) parameters["GoTo"] = EventCallback.Factory.Create<string>(new object(), (string _) => { });
         var html = await renderer.Dispatcher.InvokeAsync(async () =>
         {

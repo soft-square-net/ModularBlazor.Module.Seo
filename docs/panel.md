@@ -63,6 +63,7 @@ referencing this module (with `DynamicComponent` and a type it resolves at run t
 | `ReadOnly` | `bool` | Show without editing; checks and previews still work |
 | `CheckRequest` | `int` | Any new value checks now (a host whose save does not change `Version`) |
 | `HostReloadsOnSave` | `bool` (true) | False for a host that does not listen to `Saved`: after a save the panel says the page shows the version before |
+| `Displays` | `string?` | `draft`: the check renders with the display drafts (the studio's dock passes it, so a design change shows before it is published); null: the published displays |
 
 Methods, for a host that holds a reference (`@ref`): `CheckAsync()` (Validate) and `ReloadAsync()` (read the post
 again and check).

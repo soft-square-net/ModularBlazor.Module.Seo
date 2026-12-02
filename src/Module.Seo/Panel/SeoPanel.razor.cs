@@ -66,6 +66,12 @@ public partial class SeoPanel
     /// </summary>
     [Parameter] public bool HostReloadsOnSave { get; set; } = true;
 
+    /// <summary>
+    /// The displays the check renders with: <c>draft</c> in the studio, so a design change shows in the checks before it is
+    /// published; null: the published displays, what readers get.
+    /// </summary>
+    [Parameter] public string? Displays { get; set; }
+
     /// <summary>Checks the post now (as Validate does). For hosts that hold a reference to the panel.</summary>
     public Task CheckAsync() => RunCheckAsync();
 
@@ -279,7 +285,7 @@ public partial class SeoPanel
         StateHasChanged();
         try
         {
-            var result = await Api.CheckPostAsync(new CheckRequest { PostId = id, Version = _post?.Version ?? Version, Culture = _view?.Culture ?? Culture });
+            var result = await Api.CheckPostAsync(new CheckRequest { PostId = id, Version = _post?.Version ?? Version, Culture = _view?.Culture ?? Culture, Displays = Displays });
             _check = CheckSummary.From(result);
         }
         catch (AccessTokenNotAvailableException ex)

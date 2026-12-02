@@ -5,7 +5,10 @@ using soft.square.net.WebApi.Modules.Seo.Infrastructure;
 using soft.square.net.DynamicFields.Rendering;
 using soft.square.net.WebApi.Contracts.Publishing;
 using soft.square.net.WebApi.Modules.Seo.UseCases;
+using soft.square.net.WebApi.Contracts.Messaging;
+using soft.square.net.Seo.Linking.Rendering;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Links;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
 
@@ -30,10 +33,21 @@ public static class ServiceConfigs
         // publish check Content asks before publishing (declared in the manifest as "seo").
         foreach (var rule in BuiltInPageRules.All) services.AddSingleton(rule);
         services.AddDynamicFieldsRendering();
+        // Wave 6c: the check renders as readers get the page, with keyword links (the body hook) and seo.related (from
+        // the module's own index of published posts).
+        services.AddSeoRendering();
+        services.AddScoped<IndexedRelatedPosts>();
+        services.AddScoped<IRelatedPostSource>(sp => sp.GetRequiredService<IndexedRelatedPosts>());
         services.AddMemoryCache();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<PostChecker>();
         services.AddScoped<IPublishCheck, SeoPublishCheck>();
+
+        // The link graph, the index of published posts and the cornerstones, kept from Content's events (the same
+        // patterns are the manifest's Subscriptions).
+        services.AddScoped<PostIndexer>();
+        foreach (var pattern in SeoEvents.Subscriptions)
+            services.AddIntegrationHandler<PostIndexHandler>(pattern);
 
         services.AddMediatorSourceGen();
         return services;

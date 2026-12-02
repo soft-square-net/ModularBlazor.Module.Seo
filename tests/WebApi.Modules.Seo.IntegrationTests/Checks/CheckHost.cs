@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using soft.square.net.DynamicFields.Rendering;
 using soft.square.net.DynamicFields.Rendering.Catalog;
+using soft.square.net.Seo.Linking.Rendering;
 using soft.square.net.WebApi.Contracts.Publishing;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
@@ -22,6 +23,7 @@ using soft.square.net.WebApi.Modules.Seo.Infrastructure.Http;
 using soft.square.net.WebApi.Modules.Seo.IntegrationTests.Data;
 using soft.square.net.WebApi.Modules.Seo.UseCases;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Links;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
 using soft.square.net.WebApi.Modules.Seo.Web.Configurations;
@@ -67,6 +69,10 @@ public sealed class CheckHost : IAsyncDisposable
         s.AddScoped<PolicyReader>();
         foreach (var rule in BuiltInPageRules.All) s.AddSingleton(rule);
         s.AddDynamicFieldsRendering();
+        s.AddSeoRendering();
+        s.AddScoped<ILinkGraphStore>(sp => new LinkGraphStore(sp.GetRequiredService<SeoDbContext>()));
+        s.AddScoped<IndexedRelatedPosts>();
+        s.AddScoped<IRelatedPostSource>(sp => sp.GetRequiredService<IndexedRelatedPosts>());
         s.AddMemoryCache();
         s.TryAddSingleton(TimeProvider.System);
         s.AddScoped<PostChecker>();
@@ -79,6 +85,7 @@ public sealed class CheckHost : IAsyncDisposable
         s.AddScoped<IPostSource, ContentPostSource>();
         s.AddScoped<IRenderCatalogSource, GatewayRenderCatalogSource>();
         s.AddScoped<IImageSource, StorageImageSource>();
+        s.AddScoped<IConceptSource, KeywordsConceptSource>();
         s.AddMediatorSourceGen();
 
         _app = builder.Build();

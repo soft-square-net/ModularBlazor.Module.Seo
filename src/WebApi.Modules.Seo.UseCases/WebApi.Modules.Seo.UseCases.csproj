@@ -24,10 +24,17 @@
     -->
     <PackageReference Include="soft.square.net.DynamicFields.Rendering" Version="$(DynamicFieldsRenderingVersion)" />
     <PackageReference Include="AngleSharp" Version="$(AngleSharpVersion)" />
+    <!--
+      Private too: Content's event types (the link graph follows content.post-published / updated / unpublished), and
+      Seo.Linking.Rendering (with the published Seo.Linking): the check renders with the same keyword-link hook and
+      seo.related node every other host uses.
+    -->
+    <PackageReference Include="soft.square.net.Content.Contracts" Version="$(ContentContractsVersion)" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\WebApi.Modules.Seo.Core\WebApi.Modules.Seo.Core.csproj" />
+    <ProjectReference Include="..\Seo.Linking.Rendering\Seo.Linking.Rendering.csproj" />
   </ItemGroup>
 
 </Project>

@@ -18,7 +18,17 @@ public sealed record CheckResultDto(
     IReadOnlyList<CheckFindingDto> Findings,
     IReadOnlyList<string> NotChecked,
     IReadOnlyList<string> Notes,
-    DateTimeOffset CheckedAt);
+    DateTimeOffset CheckedAt)
+{
+    /// <summary>The displays the page was rendered with: <c>published</c>, or <c>draft</c> when the studio asked for its drafts.</summary>
+    public string Displays { get; init; } = "published";
+
+    /// <summary>The keyword links the render added (Seo.Linking), in page order: what the reader's page will link.</summary>
+    public IReadOnlyList<CheckKeywordLinkDto> KeywordLinks { get; init; } = [];
+}
+
+/// <summary>A keyword link the check's render added: the concept, where it points, the words it wraps, and whether it leaves the site (<c>sameAs</c>).</summary>
+public sealed record CheckKeywordLinkDto(string ConceptId, string Href, string Text, bool External);
 
 /// <summary>The post as checked: its id, version, the language of the page, and its kind.</summary>
 public sealed record CheckedPostDto(string Id, int Version, string Culture, string Kind);

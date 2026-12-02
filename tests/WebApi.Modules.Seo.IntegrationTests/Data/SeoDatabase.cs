@@ -1,5 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.Seo.Infrastructure.Data;
 
@@ -18,7 +20,8 @@ public sealed class SeoDatabase : IDisposable
     public SeoDatabase()
     {
         _connection.Open();
-        _options = new DbContextOptionsBuilder<SeoDbContext>().UseSqlite(_connection).Options;
+        _options = new DbContextOptionsBuilder<SeoDbContext>().UseSqlite(_connection)
+            .ReplaceService<IModelCustomizer, SqliteDates>().Options;
         using var context = For("acme");
         context.Database.EnsureCreated();
     }
@@ -29,6 +32,18 @@ public sealed class SeoDatabase : IDisposable
     public SeoDbContext For(ITenantContext tenant) => new(_options, tenant);
 
     public void Dispose() => _connection.Dispose();
+
+    /// <summary>SQLite cannot order by <see cref="DateTimeOffset"/> kept as text; the real providers can. Kept as numbers here.</summary>
+    private sealed class SqliteDates(ModelCustomizerDependencies dependencies) : RelationalModelCustomizer(dependencies)
+    {
+        public override void Customize(ModelBuilder modelBuilder, DbContext context)
+        {
+            base.Customize(modelBuilder, context);
+            foreach (var property in modelBuilder.Model.GetEntityTypes().SelectMany(t => t.GetProperties()))
+                if (property.ClrType == typeof(DateTimeOffset) || property.ClrType == typeof(DateTimeOffset?))
+                    property.SetValueConverter(new DateTimeOffsetToBinaryConverter());
+        }
+    }
 
     private sealed class TestTenant(string? id) : ITenantContext
     {

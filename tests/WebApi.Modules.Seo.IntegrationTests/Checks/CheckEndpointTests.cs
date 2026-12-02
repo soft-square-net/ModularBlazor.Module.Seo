@@ -51,6 +51,24 @@ public sealed class CheckEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_studio_asks_for_the_display_drafts()
+    {
+        await _host.StoreAsync(StarterPolicy.Create());
+
+        var response = await _host.Client(FakeGateway.Reader).PostAsJsonAsync("/api/seo/check?displays=draft", new { postId = "42" }, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        json.RootElement.GetProperty("displays").GetString().ShouldBe("draft");
+        json.RootElement.GetProperty("keywordLinks").GetArrayLength().ShouldBe(0);
+        _host.Gateway.Resolves.ShouldNotBeEmpty();
+        _host.Gateway.Resolves.ShouldAllBe(b => b.Contains("\"draft\":true"));
+
+        var refused = await CheckAsync(new { postId = "42", displays = "everything" });
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task A_finding_says_what_where_and_how_much()
     {
         await _host.StoreAsync(Policy("lead-image-alt", SeoLevel.Blocks));

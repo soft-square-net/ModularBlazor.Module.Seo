@@ -1,5 +1,5 @@
-# Packs soft.square.net.Seo.Linking (keyword links in rendered bodies, which Content, ContentDesigner, Site and Readers
-# reference) and pushes it to the soft-square-net GitHub Packages feed on version tags (v1.2.3 → 1.2.3) or a manual
+# Packs soft.square.net.Seo.Linking (keyword links in rendered bodies) and soft.square.net.Seo.Linking.Rendering (it in
+# DynamicFields' body hook, and seo.related), which Content, ContentDesigner, Site and Readers reference, and pushes it to the soft-square-net GitHub Packages feed on version tags (v1.2.3 → 1.2.3) or a manual
 # run, like DynamicFields' rendering-package.yml. Other runs pack a 1.0.0-ci.<run> package and keep it as an artifact only.
 name: Linking package
 
@@ -31,7 +31,9 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Test
-        run: dotnet test tests/Seo.Linking.Tests -c Release
+        run: |
+          dotnet test tests/Seo.Linking.Tests -c Release
+          dotnet test tests/Seo.Linking.Rendering.Tests -c Release
 
       - name: Pack
         run: |
@@ -41,6 +43,7 @@ jobs:
             version="1.0.0-ci.${GITHUB_RUN_NUMBER}"
           fi
           dotnet pack src/Seo.Linking -c Release -o artifacts/packages -p:Version="$version"
+          dotnet pack src/Seo.Linking.Rendering -c Release -o artifacts/packages -p:Version="$version"
 
       - uses: actions/upload-artifact@v4
         with:
