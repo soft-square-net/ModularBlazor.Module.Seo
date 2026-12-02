@@ -11,7 +11,7 @@ Status: **proposal**, for review. Nothing here is built yet. It goes with the di
 4. [Checks](#checks)
 5. [Publishing and the check](#publishing-and-the-check)
 6. [A post's SEO values](#a-posts-seo-values)
-7. [Keyword links](#keyword-links)
+7. [Keyword links](#keyword-links) and [Keyword suggestions](#keyword-suggestions)
 8. [Sitemaps and robots.txt](#sitemaps-and-robotstxt)
 9. [Redirects](#redirects)
 10. [IndexNow](#indexnow)
@@ -29,6 +29,7 @@ Status: **proposal**, for review. Nothing here is built yet. It goes with the di
 | The tenant's **SEO policy** | DynamicFields: SEO roles in `SchemaOrgCatalog`, display checks, JSON-LD |
 | **Checks** on a post and its rendered page, and the rules other modules add | The renderer (`DynamicFields.Rendering`): applies the roles, writes the page's head |
 | **Keyword links** (`Seo.Linking`, a library the renderer calls) | Content: the post, its `seo` values, its addresses, publishing |
+| **Keyword suggestions**, merged from its own sources and Module.Ai's (`IKeywordSuggester`) | Module.Ai: AI suggestions; Keywords: creating concepts |
 | **Sitemaps** (with Google News and images) and **robots.txt** | Site: pages of posts; it forwards the SEO paths to this module |
 | **Manual redirects**: ones editors add, for paths that aren't posts | Content: address history and the 301 / 410 of posts (automatic redirects) |
 | **IndexNow** pings on publish, change and takedown | Keywords and Taxonomies: concepts, labels, slugs, `sameAs` |
@@ -114,6 +115,7 @@ callers send no HTML, and the page rules see what readers would get. It answers 
 | Headline longer than 60 characters (110 for Google News) | Warning |
 | Description shorter than 50 or longer than 160 characters | Warning |
 | None of the post's keywords in the headline or description | Warning |
+| A strong match left out: a concept in the headline, or several times in the body, that isn't on the post | Warning |
 | No internal link in the body | Warning |
 | Body text under N words | Warning |
 | A link whose text is empty or only "here" / "more" | Warning |
@@ -191,6 +193,62 @@ It runs at render time, so links follow concept changes. The ContentDesigner ren
 Readers service use the same library, so every page links the same way. The policy's linking settings reach it with
 the post (Content's public post carries them).
 
+## Keyword suggestions
+
+Module.Seo suggests the concepts a post should carry. It **gathers** suggestions from several sources, **merges and
+ranks** them, and says why each one is there. It never applies one by itself: the editor adds what they want.
+
+### Sources
+
+Sources are providers of a platform contract, like publish checks:
+
+```csharp
+public interface IKeywordSuggester
+{
+    string Key { get; }                    // "seo.text", "seo.together", "seo.section", "ai", ...
+    bool OnRequestOnly { get; }            // true: runs only when the editor asks (AI)
+    Task<IReadOnlyList<KeywordSuggestion>> SuggestAsync(KeywordSuggestionRequest request, CancellationToken ct);
+}
+// KeywordSuggestion: concept id or a new name, score (0..1), reasons, fits ("about", "mentions", "keywords").
+```
+
+| Source | Provider | How |
+| --- | --- | --- |
+| **Text match** | Module.Seo | The tenant's concepts whose labels or alternative labels appear in the post's language, with the keyword-link matcher. Weighted by place (headline > description > first paragraph > body) and count |
+| **Used together** | Module.Seo | Concepts that often appear with the ones already chosen, from the tenant's published posts (Seo's address index keeps each post's concepts) |
+| **Section** | Module.Seo | Concepts often used in the post's section (taxonomy term) |
+| **AI** | Module.Ai | The model reads the post and proposes names, as its SEO capability does today (`keywordLabels`); names are matched to concepts where they can be, otherwise offered as new |
+
+### Merging and ranking
+
+- The same concept from several sources is one suggestion, with every reason and a higher score.
+- Concepts already on the post, and those the editor dismissed on this post, are left out.
+- **Fits**: the concept matched in the headline and first paragraph, or the AI's main subject, fits `about`; other
+  people, places and organizations fit `mentions`; the rest fit `keywords`.
+- At most a dozen are shown, best first.
+
+### When
+
+- **On save**, the cheap sources (text match, used together, section) run again; the result is stored per post
+  version and culture.
+- **AI runs only on request**: "Suggest with AI" in the SEO panel or the picker. It goes through Module.Ai's job, GPU
+  gate, policies and usage records, as today.
+
+### Where the editor sees them
+
+- **The Keyword picker** (DynamicFields' Keyword and Term values): "Suggested" chips above the search, each with its
+  reasons on hover. One click adds the concept to that value. The picker already takes suggested names; it gets
+  concepts with reasons instead.
+- **The SEO panel**: the same list, grouped by the value they fit, with "Add" and "Dismiss".
+- **New names** (from AI, never from text match) are marked "new". One click opens Keywords' create concept, with the
+  name, a type guessed by the AI, and `sameAs` candidates looked up (for example on Wikidata) to confirm. It needs the
+  Keywords permission to create concepts; without it the editor can copy the name and ask.
+
+### The check uses them
+
+The rule "a strong match left out" warns when a concept matched in the headline, or several times in the body, isn't
+on the post ("*Cairo* appears 5 times but isn't a keyword"). Like any rule, the policy sets its level.
+
 ## Sitemaps and robots.txt
 
 Module.Seo keeps its own **index of published addresses**, fed by Content's events (published, address changed, taken
@@ -238,6 +296,9 @@ hosts. The details belong to the Readers service's own design.
 | `GET /checks/{postId}` | The post's stored checks | the right to read the post |
 | `GET /redirects`, `POST`, `PUT /{id}`, `DELETE /{id}` | Manual redirects | `seo.redirects` |
 | `GET /rules` | The rules that exist (built-in and added) | any member |
+| `GET /suggestions/{postId}?culture=` | The stored keyword suggestions (cheap sources) | the right to read the post |
+| `POST /suggestions/{postId}/ai` | Ask the AI source too (through Module.Ai) | the right to edit the post, and `ai.use` |
+| `POST /suggestions/{postId}/dismiss` | Dismiss a suggestion on this post | the right to edit the post |
 | `GET /web/{path}` | Robots, sitemaps, IndexNow key, for Site | anonymous, tenant from the host |
 | `GET /web/redirects`, `GET /web/hosts` | Manual redirects and the primary host, for Site's cache | anonymous, tenant from the host |
 
@@ -262,6 +323,8 @@ Permissions: `seo.policy`, `seo.redirects`. The publish override is Content's (`
 | `policies` | The tenant's policy, versioned (JSON plus who and when) |
 | `checks` | Post id, version, culture, policy version, passed, findings (JSON), when |
 | `addresses` | Published addresses: post id, culture, path, `lastmod`, alternates, news flag, image, excluded |
+| `post_concepts` | Each published post's concepts and section (for "used together" and "section") |
+| `suggestions` | Post id, version, culture, suggestions (JSON), dismissed concepts |
 | `redirects` | Manual redirects: from, to, status, until, who |
 | `indexnow_pings` | Host, addresses, when, answer |
 
@@ -269,7 +332,7 @@ Permissions: `seo.policy`, `seo.redirects`. The publish override is Content's (`
 
 1. The platform's `IPublishCheck` contract and Content's use of it (with `content.publish-override`); then the
    policy, built-in checks (rendering with `DynamicFields.Rendering`) and the SEO panel.
-2. Keyword links (`Seo.Linking`) in the renderer and Site's default template.
+2. Keyword links (`Seo.Linking`) in the renderer and Site's default template; keyword suggestions (the `IKeywordSuggester` contract, the cheap sources, the picker chips), then Module.Ai as a source.
 3. Sitemaps and robots.txt served through Site (Site's own become the fallback), the primary host, manual redirects.
 4. IndexNow.
 5. Export to the cloud Readers service.
