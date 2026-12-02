@@ -154,10 +154,10 @@ public class PanelRenderTests
     }
 
     private static async Task<(string Html, List<string> Calls)> RenderAsync(string? culture, bool arabic, bool goTo, string? policy = null,
-        string? post = null, string? displays = null)
+        string? post = null, string? displays = null, Dictionary<string, string>? extra = null)
     {
         var calls = new List<string>();
-        var handler = new FakeApi(calls, culture ?? "en", policy ?? Policy, post ?? Post);
+        var handler = new FakeApi(calls, culture ?? "en", policy ?? Policy, post ?? Post, extra);
         var http = Substitute.For<IHttpClientFactory>();
         http.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://gateway.test/") });
 
@@ -197,7 +197,42 @@ public class PanelRenderTests
             $"<body style=\"max-width:380px;margin:16px auto;font-family:system-ui\">{html}</body></html>");
     }
 
-    private sealed class FakeApi(List<string> calls, string culture, string policy, string post) : HttpMessageHandler
+    private const string Suggestions = """
+        { "postId": "42", "version": 3, "culture": "en", "computedAt": "2026-12-02T09:00:00Z",
+          "suggestions": [ { "key": "7", "conceptId": "7", "name": "Coast road", "fits": "mentions", "value": "keywords", "score": 0.6,
+                             "reasons": ["In the headline"], "sources": ["seo.text"] } ],
+          "values": [ { "key": "keywords", "fits": "keywords", "multiple": true } ], "dismissed": [],
+          "sources": [ { "module": "seo", "key": "seo.text", "answered": true, "count": 1 } ] }
+        """;
+
+    [Theory]
+    [InlineData(false, "Suggest with AI")]
+    [InlineData(true, "اقترح بالذكاء الاصطناعي")]
+    public async Task Suggest_with_AI_shows_when_the_AI_can_serve_the_caller(bool arabic, string button)
+    {
+        var (html, calls) = await RenderAsync(culture: null, arabic: arabic, goTo: false,
+            extra: new() { ["api/seo/suggestions/42?culture=en"] = Suggestions, ["api/ai/keywords/availability"] = """{ "available": true }""" });
+
+        calls.ShouldContain("GET api/ai/keywords/availability");
+        html.ShouldContain("Coast road");
+        html.ShouldContain(button);
+    }
+
+    [Theory]
+    [InlineData("""{ "available": false, "reason": "off" }""")]
+    [InlineData(null)] // Module.Ai not installed: the gateway answers 404
+    public async Task Without_the_AI_there_is_no_Suggest_with_AI(string? availability)
+    {
+        var extra = new Dictionary<string, string> { ["api/seo/suggestions/42?culture=en"] = Suggestions };
+        if (availability is not null) extra["api/ai/keywords/availability"] = availability;
+
+        var (html, _) = await RenderAsync(culture: null, arabic: false, goTo: false, extra: extra);
+
+        html.ShouldContain("Coast road");
+        html.ShouldNotContain("Suggest with AI");
+    }
+
+    private sealed class FakeApi(List<string> calls, string culture, string policy, string post, Dictionary<string, string>? extra = null) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -209,6 +244,7 @@ public class PanelRenderTests
                 "api/content/posts/42" => post,
                 _ when path.StartsWith("api/seo/policy/resolve", StringComparison.Ordinal) => policy,
                 "api/seo/check" => Check(culture),
+                _ when extra is not null && extra.TryGetValue(path, out var answer) => answer,
                 _ => null
             };
             return json is null

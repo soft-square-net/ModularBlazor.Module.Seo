@@ -164,6 +164,13 @@
           <p class="mud-typography mud-typography-caption seo-muted">@L["Not answering: {0}", string.Join(", ", silent.Select(x => x.Key))]</p>
         }
       }
+      @if (_aiAvailable == true && CanDismiss)
+      {
+        <div class="seo-row-actions">
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" disabled="@(!CanAskAi)"
+                  @onclick="AskAiAsync">@(_asking ? L["Asking the AI…"] : L["Suggest with AI"])</button>
+        </div>
+      }
     </details>
   }
 
