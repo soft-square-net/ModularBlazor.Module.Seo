@@ -108,7 +108,8 @@ public sealed class SlugLength : IPageRule
 
     public IEnumerable<RuleFinding> Check(CheckContext c, IReadOnlyDictionary<string, int> limits)
     {
-        if (c.Post.Slug is not { Length: > 0 } slug) yield break;
+        // A kind whose address ends with the public id (dated news) shows no slug: its length does not matter.
+        if (!c.Post.AddressUsesSlug || c.Post.Slug is not { Length: > 0 } slug) yield break;
         var length = TextMeasure.Characters(Uri.UnescapeDataString(slug));
         if (length <= limits["maxChars"]) yield break;
         yield return new(c.Say("The slug has {0} characters; aim for {1} or fewer.", "في المعرّف {0} حرفًا؛ اجعله {1} حرفًا أو أقل.", length, limits["maxChars"]),

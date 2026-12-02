@@ -50,6 +50,9 @@ public sealed class PostLanguage
     /// <summary>The root's values a translation of this language gives (empty in the original language).</summary>
     public IReadOnlySet<string> TranslatedRootKeys { get; }
 
+    /// <summary>Whether the post's address ends with its slug (<see cref="SourcePost.AddressUsesSlug"/>).</summary>
+    public bool AddressUsesSlug => Post.AddressUsesSlug;
+
     /// <summary>The slug of this language, when the post has one.</summary>
     public string? Slug => Post.Slugs is { } slugs
         ? slugs.FirstOrDefault(s => string.Equals(s.Key, Culture, StringComparison.OrdinalIgnoreCase)).Value

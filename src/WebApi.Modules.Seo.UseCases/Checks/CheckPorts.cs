@@ -14,6 +14,11 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 /// <param name="Document">The post's values and blocks.</param>
 /// <param name="Translations">Its translations, one overlay per language.</param>
 /// <param name="Slugs">Its slug per language.</param>
+/// <param name="UrlPattern">
+/// Its kind's URL pattern (Content's <c>urlPattern</c>: <c>{urlPrefix}/{slug}</c>, or dated news's
+/// <c>{urlPrefix}/{year}/{month}/{day}/{publicId}</c>); null from a Content without patterns, whose addresses all end
+/// with the slug.
+/// </param>
 public sealed record SourcePost(
     int Id,
     string PostKind,
@@ -21,7 +26,16 @@ public sealed record SourcePost(
     string? Body,
     SourceDocument Document,
     IReadOnlyList<SourceTranslation>? Translations,
-    IReadOnlyDictionary<string, string>? Slugs);
+    IReadOnlyDictionary<string, string>? Slugs,
+    string? UrlPattern = null)
+{
+    /// <summary>
+    /// Whether the post's address ends with its slug. A kind whose pattern ends with the public id (dated news) has no slug
+    /// in its address, so the slug rules have nothing to say about it.
+    /// </summary>
+    public bool AddressUsesSlug =>
+        UrlPattern is not { Length: > 0 } pattern || pattern.Trim().TrimEnd('/').EndsWith("{slug}", StringComparison.Ordinal);
+}
 
 /// <summary>A post's document: the root field (its schema id and version), values, style and blocks.</summary>
 public sealed record SourceDocument(string SchemaId, int SchemaVersion, JsonElement Content, JsonElement Style, IReadOnlyList<SourceNode>? Children)

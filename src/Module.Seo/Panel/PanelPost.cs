@@ -40,6 +40,9 @@ public sealed class PanelPost
             if (Str(slug) is { Length: > 0 } value) Slugs[culture] = value;
         UrlPrefix = Str(post["urlPrefix"]);
         CanonicalPath = Str(post["canonicalPath"]);
+        UrlPattern = Str(post["urlPattern"]);
+        foreach (var (culture, path) in post["plannedPaths"] as JsonObject ?? new JsonObject())
+            if (Str(path) is { Length: > 0 } value) PlannedPaths[culture] = value;
         var actions = post["actions"] as JsonObject;
         CanEditValues = actions?["editValues"]?.GetValue<bool>() ?? false;
         CanTranslate = actions?["translate"]?.GetValue<bool>() ?? false;
@@ -70,6 +73,29 @@ public sealed class PanelPost
 
     /// <summary>The live version's public path, once published.</summary>
     public string? CanonicalPath { get; }
+
+    /// <summary>
+    /// The kind's URL pattern (Content's <c>urlPattern</c>, such as dated news's <c>{urlPrefix}/{year}/{month}/{day}/{publicId}</c>);
+    /// null from a Content without patterns.
+    /// </summary>
+    public string? UrlPattern { get; }
+
+    /// <summary>
+    /// The paths a publication now would give the post (Content's <c>plannedPaths</c>): by culture, or <c>und</c> for the
+    /// one path of every language. Empty from a Content without patterns.
+    /// </summary>
+    public Dictionary<string, string> PlannedPaths { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The path a publication now would give the post in <paramref name="culture"/> (or its parents), else its one path for
+    /// every language; null when Content did not say.
+    /// </summary>
+    public string? PlannedPath(string? culture)
+    {
+        for (var c = culture; !string.IsNullOrEmpty(c); c = c.LastIndexOf('-') is var dash and > 0 ? c[..dash] : null)
+            if (PlannedPaths.TryGetValue(c, out var path)) return path;
+        return PlannedPaths.TryGetValue("und", out var shared) ? shared : null;
+    }
 
     /// <summary>The caller may edit the post's values now (Content's <c>actions.editValues</c>).</summary>
     public bool CanEditValues { get; }
