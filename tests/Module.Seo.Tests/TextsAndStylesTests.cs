@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using soft.square.net.ModularBlazor.Abstractions;
 using soft.square.net.ModularBlazor.Abstractions.Shell;
 using soft.square.net.Module.Seo.Model;
+using soft.square.net.Module.Seo.Panel;
 using Core = soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
 
 namespace soft.square.net.Module.Seo.Tests;
@@ -50,10 +51,16 @@ public partial class TextsAndStylesTests
             keys.AddRange(rule.Limits.Select(l => l.Title));
         }
 
+        // The SEO panel's labels, looked up by value (fields, "go to" places, levels).
+        keys.AddRange(SeoKeys.All.Concat([SeoKeys.Headline, SeoKeys.LeadImage, "imageAlt", "body", "slug"]).Select(SeoKeys.Label));
+        keys.Add(new FindingView("r", WebApi.Modules.Seo.Client.SeoLevel.Warning, "", null, new SeoLocation("x", "node"), null).PlaceLabel!);
+
         var assembly = typeof(SeoPageBase).Assembly;
         keys.AddRange(assembly.GetCustomAttributes<MenuLinkAttribute>().Select(a => a.Title));
         keys.AddRange(assembly.GetCustomAttributes<MenuGroupAttribute>().Select(a => a.Title));
         keys.Add(assembly.GetCustomAttribute<ClientModuleAttribute>()!.NavTitle!);
+        keys.AddRange(assembly.GetCustomAttributes<DockPanelAttribute>().Select(a => a.Title));
+        keys.AddRange(assembly.GetCustomAttributes<ContextPanelAttribute>().Select(a => a.Title));
         return [.. keys.Where(k => !string.IsNullOrEmpty(k) && k != "English text").Distinct()];
     }
 

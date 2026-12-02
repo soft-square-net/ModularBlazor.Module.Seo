@@ -2,7 +2,11 @@
 // of an em). Latin: each character between two "H"s. Arabic: each letter between two tatweels (its joined, medial
 // form) and between two "H"s (its isolated form, which is close to the final form at the end of a word). Regenerate
 // with docs/checks.md, "Glyph widths", if the font changes.
+#if SEO_CLIENT
+namespace soft.square.net.Module.Seo.Measuring;
+#else
 namespace soft.square.net.WebApi.Modules.Seo.Core.Checks;
+#endif
 
 internal static class GlyphWidths
 {

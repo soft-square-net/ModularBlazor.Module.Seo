@@ -1,0 +1,298 @@
+@namespace soft.square.net.Module.Seo.Panel
+@inherits SeoPageBase
+
+@*
+  The SEO panel (docs/panel.md): the post's SEO values in one language, the check results with "go to" links, Validate,
+  and the search-result and social-card previews. Narrow enough for a studio dock: one column, sections that fold.
+*@
+
+<div class="seo-panel" lang="@(_view?.Culture)">
+  <div class="seo-panel-bar" role="toolbar" aria-label="@L["SEO"]">
+    <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small"
+            disabled="@(PostIdTrimmed is null || _checking)" @onclick="ValidateAsync">
+      @(_checking ? L["Checking…"] : L["Validate"])
+    </button>
+    @if (_check is { } summary)
+    {
+      <span class="seo-chip @(summary.Blocking > 0 ? "seo-chip-blocks" : summary.Warnings > 0 ? "seo-chip-warning" : "seo-chip-ok")" role="status">
+        @if (summary.Blocking > 0)
+        {
+          @L["Blocks publishing: {0}", summary.Blocking]
+        }
+        else if (summary.Warnings > 0)
+        {
+          @L["Ready to publish, with warnings"]
+        }
+        else
+        {
+          @L["Ready to publish"]
+        }
+        @if (summary.Warnings > 0)
+        {
+          <span>· @L["Warnings: {0}", summary.Warnings]</span>
+        }
+      </span>
+    }
+    @if (_view is not null && _post is not null && _post.Languages.Count > 1)
+    {
+      <span class="seo-chip">@Texts.LanguageName(_view.Culture)</span>
+    }
+  </div>
+
+  <PageNotices Error="@Error" Notes="@Notices" />
+
+  @if (PostIdTrimmed is null)
+  {
+    <p class="mud-typography mud-typography-body2 seo-muted">@L["Open a post to see its SEO."]</p>
+  }
+  else if (_post is not null && _view is null)
+  {
+    <p class="mud-typography mud-typography-body2 seo-alert" role="status">@L["The post has no translation into {0} yet: translate it first.", Culture ?? ""]</p>
+  }
+
+  @* ---- Results ---- *@
+  <details class="seo-panel-section" open>
+    <summary class="mud-typography mud-typography-subtitle2">@L["Check results"]</summary>
+    @if (_checkError is not null)
+    {
+      <p class="mud-typography mud-typography-body2 seo-alert seo-error" role="alert">@_checkError</p>
+    }
+    @if (_check is { } result)
+    {
+      <p class="mud-typography mud-typography-caption seo-muted">
+        @L["Version {0}, checked at {1} with policy version {2}.", result.CheckedVersion, When(result.CheckedAt), result.PolicyVersion]
+      </p>
+      @if (result.Findings.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2">@L["No problems found."]</p>
+      }
+      else
+      {
+        <ul class="seo-findings">
+          @foreach (var finding in result.Findings)
+          {
+            <li class="seo-finding @finding.LevelClass">
+              <div class="seo-finding-head">
+                <span class="seo-finding-level">@L[finding.LevelText]</span>
+                @if (finding.Measure is { } measure)
+                {
+                  <span class="seo-muted seo-small" dir="ltr">@measure.Value / @measure.Limit @L[Texts.Units.GetValueOrDefault(measure.Unit, measure.Unit)]</span>
+                }
+              </div>
+              <div class="mud-typography mud-typography-body2">@finding.Message</div>
+              @if (finding.Fix is not null)
+              {
+                <div class="mud-typography mud-typography-caption seo-muted">@finding.Fix</div>
+              }
+              @if (CanGoTo(finding))
+              {
+                <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small seo-goto"
+                        @onclick="() => GoToAsync(finding)">
+                  @(finding.PlaceLabel is { } place ? L["Go to {0}", L[place]] : L["Go to"])
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      }
+      @if (result.NotChecked.Count > 0)
+      {
+        <p class="mud-typography mud-typography-caption seo-muted">@L["Not checked yet: {0}", string.Join(", ", result.NotChecked)]</p>
+      }
+    }
+    else if (!_checking && _checkError is null && _post is not null)
+    {
+      <p class="mud-typography mud-typography-body2 seo-muted">@L["Not checked yet. Validate checks the saved post."]</p>
+    }
+  </details>
+
+  @if (_view is not null)
+  {
+    var title = SearchPreview.Title(Effective(SeoKeys.SeoTitle) ?? _view.Headline, _limits.TitlePixels);
+    var description = SearchPreview.Description(Effective(SeoKeys.Description), _limits.DescriptionPixels);
+    var descriptionChars = Measuring.TextMeasure.Characters(description.Full);
+
+    @* ---- Search result preview ---- *@
+    <details class="seo-panel-section" open>
+      <summary class="mud-typography mud-typography-subtitle2">@L["Search result"]</summary>
+      <div class="seo-serp" dir="@ValueDir" lang="@_view.Culture">
+        <div class="seo-serp-site">@(_profile?.Name ?? L["Your publication"])</div>
+        <div class="seo-serp-url" dir="ltr">@AddressLine()</div>
+        <div class="seo-serp-title">@(title.IsEmpty ? L["(no title)"] : title.Shown)</div>
+        <div class="seo-serp-description">@(description.IsEmpty ? L["(no description: search engines pick text from the page)"] : description.Shown)</div>
+      </div>
+      @MeterBar(L["Title width"], title)
+      @MeterBar(L["Description width"], description)
+      <p class="mud-typography mud-typography-caption seo-muted" dir="auto">
+        @L["Description: {0} characters, {1} to {2} advised.", descriptionChars, _limits.DescriptionMinChars, _limits.DescriptionMaxChars]
+      </p>
+    </details>
+
+    @* ---- The values ---- *@
+    <details class="seo-panel-section" open>
+      <summary class="mud-typography mud-typography-subtitle2">@L["SEO values"]</summary>
+      @if (!_view.IsOriginal)
+      {
+        <p class="mud-typography mud-typography-caption seo-muted">@L["Texts left empty show the {0} text to readers.", Texts.LanguageName(_post!.OriginalLanguage)]</p>
+      }
+      @TextInput(SeoKeys.SeoTitle, _view.InheritedText(SeoKeys.SeoTitle) ?? _view.Headline, L["The page's title in search results; empty: the headline."], 1)
+      @TextInput(SeoKeys.Description, _view.InheritedText(SeoKeys.Description), L["Shown under the title in search results and on social cards."], 3)
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="seo-panel-canonical">@L[SeoKeys.Label(SeoKeys.Canonical)]</label>
+        <div class="mud-input-wrapper">
+          <input id="seo-panel-canonical" class="mud-input-slot" dir="ltr" type="url" placeholder="https://…" @bind="_form.Canonical"
+                 @ref="_fields[SeoKeys.Canonical]" disabled="@(!CanSave || !_view.IsOriginal)" />
+        </div>
+        <div class="mud-input-helper-text">@L["Only when this post copies a page elsewhere: that page's address."]</div>
+      </div>
+      <label class="seo-check">
+        <input type="checkbox" @bind="_form.Noindex" @ref="_fields[SeoKeys.Noindex]" disabled="@(!CanSave || !_view.IsOriginal)" />
+        <span>@L[SeoKeys.Label(SeoKeys.Noindex)]</span>
+      </label>
+      @if (!_view.IsOriginal)
+      {
+        <p class="mud-typography mud-typography-caption seo-muted">@L["The canonical address, noindex and the images are the same in every language: change them in {0}.", Texts.LanguageName(_post!.OriginalLanguage)]</p>
+      }
+    </details>
+
+    @* ---- Social cards ---- *@
+    var og = SocialPreview.OpenGraph(Effective, _limits);
+    var x = SocialPreview.X(Effective, _limits);
+    var card = _socialTab == "x" ? x : og;
+    var prefix = _socialTab == "x" ? "x" : "og";
+    <details class="seo-panel-section" open>
+      <summary class="mud-typography mud-typography-subtitle2">@L["Social cards"]</summary>
+      <div class="seo-tabs" role="tablist" aria-label="@L["Social cards"]">
+        <button type="button" role="tab" aria-selected="@(_socialTab == "og")" class="seo-tab @(_socialTab == "og" ? "seo-tab-active" : "")"
+                @onclick="@(() => _socialTab = "og")">@L["Open Graph"]</button>
+        <button type="button" role="tab" aria-selected="@(_socialTab == "x")" class="seo-tab @(_socialTab == "x" ? "seo-tab-active" : "")"
+                @onclick="@(() => _socialTab = "x")">@L["X"]</button>
+      </div>
+      <div role="tabpanel">
+        <div class="seo-card-preview" dir="@ValueDir" lang="@_view.Culture">
+          @if (ImageUrl(card.ImageId) is { } src)
+          {
+            <img class="seo-card-image" src="@src" alt="" />
+          }
+          else
+          {
+            <div class="seo-card-image seo-card-noimage">@(card.ImageId is null ? L["No image"] : L["No public address for the image"])</div>
+          }
+          <div class="seo-card-text">
+            <div class="seo-card-host" dir="ltr">@(_profile?.PrimaryHost ?? "example.com")</div>
+            <div class="seo-card-title">@(card.Title.IsEmpty ? L["(no title)"] : card.Title.Shown)</div>
+            <div class="seo-card-description">@card.Description.Shown</div>
+          </div>
+        </div>
+        <p class="mud-typography mud-typography-caption seo-muted">
+          @L["Title: {0} of {1} characters.", card.Title.Size, card.Title.Limit]
+          @L["Description: {0} of {1} characters.", card.Description.Size, card.Description.Limit]
+          @if (card.TitleFrom is { } from && from != prefix + "Title")
+          {
+            <br />@L["The title comes from: {0}.", L[SeoKeys.Label(from)]]
+          }
+          @if (card.ImageFrom is { } imageFrom && imageFrom != prefix + "Image")
+          {
+            <br />@L["The image comes from: {0}.", L[SeoKeys.Label(imageFrom)]]
+          }
+        </p>
+
+        @{
+          var titleKey = _socialTab == "x" ? SeoKeys.XTitle : SeoKeys.OgTitle;
+          var descriptionKey = _socialTab == "x" ? SeoKeys.XDescription : SeoKeys.OgDescription;
+          var imageKey = _socialTab == "x" ? SeoKeys.XImage : SeoKeys.OgImage;
+        }
+        @TextInput(titleKey, _view.InheritedText(titleKey) ?? (_socialTab == "x" ? og.Title.Full : null), L["Empty: the card uses the title above."], 1)
+        @TextInput(descriptionKey, _view.InheritedText(descriptionKey) ?? (_socialTab == "x" ? og.Description.Full : null), L["Empty: the card uses the description above."], 2)
+        <div class="seo-image-field">
+          <span class="mud-input-label">@L[SeoKeys.Label(imageKey)]</span>
+          @if (_form.Image(imageKey) is { } own)
+          {
+            <span class="seo-small">@(ImageSize(own) ?? L["Chosen"])</span>
+          }
+          else
+          {
+            <span class="seo-small seo-muted">@L["None: the card uses the image shown."]</span>
+          }
+          @if (CanSave && _view.IsOriginal)
+          {
+            <div class="seo-row-actions">
+              <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @ref="_fields[imageKey]"
+                      @onclick="() => PickImageAsync(imageKey)">@L["Choose from files"]</button>
+              @if (_form.Image(imageKey) is not null)
+              {
+                <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small"
+                        @onclick="() => _form.SetImage(imageKey, null)">@L["Remove"]</button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </details>
+
+    @if (CanSave)
+    {
+      <div class="seo-panel-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small"
+                disabled="@(!_form.IsDirty || HostHasChanges || _saving)" @onclick="SaveAsync">
+          @(_saving ? L["Saving…"] : L["Save SEO values"])
+        </button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-small" disabled="@(!_form.IsDirty || _saving)" @onclick="DiscardAsync">
+          @L["Discard changes"]
+        </button>
+      </div>
+      @if (HostHasChanges && _form.IsDirty)
+      {
+        <p class="mud-typography mud-typography-caption seo-alert" role="status">@L["Save the post first: then save the SEO values."]</p>
+      }
+    }
+    else if (!ReadOnly)
+    {
+      <p class="mud-typography mud-typography-caption seo-muted">@L["You may not change this post now; the checks and previews still work."]</p>
+    }
+  }
+</div>
+
+@code {
+  private IReadOnlyList<string> Notices => _notice is null ? [] : [_notice];
+
+  /// <summary>A text value: its input (the previews follow the typing), its help, and the results about it.</summary>
+  private RenderFragment TextInput(string key, string? placeholder, string help, int lines) => __builder =>
+  {
+    var id = "seo-panel-" + key;
+    var findings = _check?.About(key).ToList() ?? [];
+    <div class="mud-input-control @(findings.Count > 0 ? findings.Any(f => f.Blocks) ? "seo-field-blocks" : "seo-field-warning" : "")">
+      <label class="mud-input-label" for="@id">@L[SeoKeys.Label(key)]</label>
+      <div class="mud-input-wrapper">
+        @if (lines > 1)
+        {
+          <textarea id="@id" class="mud-input-slot seo-panel-text" rows="@lines" dir="@ValueDir" lang="@(_view?.Culture)" placeholder="@placeholder"
+                    value="@_form.Text(key)" @oninput="e => _form.SetText(key, e.Value?.ToString())" @ref="_fields[key]" disabled="@(!CanSave)"></textarea>
+        }
+        else
+        {
+          <input id="@id" class="mud-input-slot" dir="@ValueDir" lang="@(_view?.Culture)" placeholder="@placeholder"
+                 value="@_form.Text(key)" @oninput="e => _form.SetText(key, e.Value?.ToString())" @ref="_fields[key]" disabled="@(!CanSave)" />
+        }
+      </div>
+      <div class="mud-input-helper-text">
+        @help
+        <span class="seo-counter">@L["{0} characters", Measuring.TextMeasure.Characters(_form.Text(key))]</span>
+      </div>
+      @foreach (var finding in findings)
+      {
+        <div class="mud-typography mud-typography-caption seo-field-finding @finding.LevelClass">@finding.Message</div>
+      }
+    </div>
+  };
+
+  /// <summary>How much of its limit a text takes, as a bar.</summary>
+  private RenderFragment MeterBar(string label, FittedText text) => __builder =>
+  {
+    <div class="seo-meter @(text.Over ? "is-over" : text.Share >= 0.9 ? "is-near" : "")">
+      <span class="seo-meter-label">@label</span>
+      <meter min="0" max="@text.Limit" high="@(text.Limit * 9 / 10)" optimum="0" value="@text.Size" aria-label="@label"></meter>
+      <span class="seo-meter-text" dir="ltr">@L["{0} of {1} px", text.Size, text.Limit]</span>
+    </div>
+  };
+}

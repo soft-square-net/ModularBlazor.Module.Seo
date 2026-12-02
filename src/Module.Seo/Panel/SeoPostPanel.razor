@@ -1,0 +1,94 @@
+@namespace soft.square.net.Module.Seo.Panel
+@using System.Globalization
+@implements IDisposable
+@inject IPageContext PageContext
+@inject NavigationManager Nav
+
+@*
+  The SEO panel as the shell mounts it, for hosts that do not reference this module (docs/panel.md, "Hosting without a
+  reference"): the ContentDesigner studio's dock and Content's post page. It reads the post, version, language and
+  unsaved state from the page context (SeoPanelContext), and announces "go to" and its saves there.
+*@
+
+<SeoPanel PostId="@_postId" Version="@_version" Culture="@_culture" HostHasChanges="@_dirty" CheckRequest="@_checkRequest"
+          HostReloadsOnSave="@_hostListens" GoTo="@(_hostListens ? EventCallback.Factory.Create<string>(this, AnnounceGoTo) : default)"
+          Saved="AnnounceSaved" />
+
+@code {
+  /// <summary>What the shell hands a contributed panel: for the studio's dock, the open post (<c>content.post</c>).</summary>
+  [Parameter] public ContributionContext? Context { get; set; }
+
+  private string? _postId;
+  private int? _version;
+  private string? _culture;
+  private bool _dirty;
+  private int _checkRequest;
+  private string? _checkSeen;
+  private bool _hostListens;
+
+  protected override void OnInitialized()
+  {
+    PageContext.Changed += OnContextChanged;
+    Nav.LocationChanged += OnLocationChanged;
+  }
+
+  protected override void OnParametersSet() => Read();
+
+  private void OnContextChanged() => InvokeAsync(() => { if (Read()) StateHasChanged(); });
+
+  private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => OnContextChanged();
+
+  /// <summary>Reads the host's keys; true when something the panel shows changed.</summary>
+  private bool Read()
+  {
+    var postId = PostOf(Context?.ContextValue) ?? PostOf(PageContext.Get(SeoPanelContext.Post)) ?? PostFromRoute(Nav.ToBaseRelativePath(Nav.Uri));
+    var versionText = PageContext.Get(SeoPanelContext.Version);
+    int? version = int.TryParse(versionText, NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : null;
+    var culture = PageContext.Get(SeoPanelContext.Culture) is { Length: > 0 } c ? c : null;
+    var dirty = string.Equals(PageContext.Get(SeoPanelContext.Dirty), "true", StringComparison.OrdinalIgnoreCase);
+    var check = PageContext.Get(SeoPanelContext.Check);
+    var changed = postId != _postId || version != _version || culture != _culture || dirty != _dirty;
+    if (check is not null && check != _checkSeen)
+    {
+      _checkSeen = check;
+      _checkRequest++;
+      changed = true;
+    }
+    (_postId, _version, _culture, _dirty) = (postId, version, culture, dirty);
+    // A host that tells the panel its version speaks the contract: it reads the post again when the panel saves, and
+    // moves focus on "go to" (docs/panel.md). Without it, results outside the panel get no "go to" link.
+    _hostListens = versionText is not null;
+    return changed;
+  }
+
+  /// <summary>Content's post page (<c>contents/posts/{id}</c>), for the context panel shown by route.</summary>
+  public static string? PostFromRoute(string relative)
+  {
+    var path = relative.Split('?', '#')[0].Trim('/');
+    var parts = path.Split('/');
+    return parts.Length >= 3 && parts[0] == "contents" && parts[1] == "posts" ? PostOf(parts[2]) : null;
+  }
+
+  private static string? PostOf(string? value) =>
+    int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0 ? id.ToString(CultureInfo.InvariantCulture) : null;
+
+  private Task AnnounceGoTo(string location)
+  {
+    PageContext.Set(SeoPanelContext.GoTo, location);
+    PageContext.Clear(SeoPanelContext.GoTo);
+    return Task.CompletedTask;
+  }
+
+  private Task AnnounceSaved(int version)
+  {
+    PageContext.Set(SeoPanelContext.Saved, version.ToString(CultureInfo.InvariantCulture));
+    PageContext.Clear(SeoPanelContext.Saved);
+    return Task.CompletedTask;
+  }
+
+  public void Dispose()
+  {
+    PageContext.Changed -= OnContextChanged;
+    Nav.LocationChanged -= OnLocationChanged;
+  }
+}

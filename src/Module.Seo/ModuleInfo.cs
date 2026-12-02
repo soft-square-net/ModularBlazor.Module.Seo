@@ -14,3 +14,11 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
     Permissions = new[] { "seo.policy" })]
 [assembly: MenuLink("profile", "Publication profile", "seo/profile", Parent = "seo", Icon = "building-2", Order = 20,
     Permissions = new[] { "seo.policy" })]
+
+// The SEO panel, for hosts that do not reference this module (docs/panel.md): a pane of the ContentDesigner studio for the
+// open post, and a panel beside Content's post page. Any signed-in member may see it; Content decides who may save the
+// post's values, and the checks read the post as the caller.
+[assembly: DockPanel("panel", "SEO", typeof(soft.square.net.Module.Seo.Panel.SeoPostPanel), ForStudio = "contentdesigner",
+    ForContext = new[] { "content.post" }, Area = "right", Icon = "search-check", Order = 40)]
+[assembly: ContextPanel("post-panel", "SEO", typeof(soft.square.net.Module.Seo.Panel.SeoPostPanel),
+    ForRoutes = new[] { "contents/posts/*" }, Icon = "search-check", Order = 40)]

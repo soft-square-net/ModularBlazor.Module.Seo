@@ -19,6 +19,18 @@
     <ProjectReference Include="..\WebApi.Modules.Seo.Client\WebApi.Modules.Seo.Client.csproj" Private="false" />
   </ItemGroup>
 
+  <!--
+    The SEO panel measures titles and descriptions in pixels with the very code the page rules use (Core/Checks), compiled
+    in here under the client's namespace (SEO_CLIENT): Core itself is a server layer and never ships to the browser.
+  -->
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);SEO_CLIENT</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\WebApi.Modules.Seo.Core\Checks\TextMeasure.cs" Link="Measuring\TextMeasure.cs" />
+    <Compile Include="..\WebApi.Modules.Seo.Core\Checks\GlyphWidths.cs" Link="Measuring\GlyphWidths.cs" />
+  </ItemGroup>
+
   <!-- The translations ship inside the module, under the names the host's localizer looks for. -->
   <ItemGroup>
     <Content Remove="i18n/**" />
