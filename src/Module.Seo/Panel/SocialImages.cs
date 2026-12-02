@@ -51,7 +51,9 @@ public static class SocialImages
         var url = string.Create(CultureInfo.InvariantCulture,
             $"{path.TrimEnd('/')}/{pick.Width}x{pick.Height}/{Uri.EscapeDataString(slug)}.{format}");
         if (!string.IsNullOrEmpty(version)) url += "?v=" + Uri.EscapeDataString(version);
-        return origin is not null && !Uri.TryCreate(url, UriKind.Absolute, out _) ? new Uri(origin, url).ToString() : url;
+        // Absolute only with a web scheme: on Unix "/api/..." also parses as an absolute file URI.
+        var isWeb = Uri.TryCreate(url, UriKind.Absolute, out var absolute) && (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps);
+        return origin is not null && !isWeb ? new Uri(origin, url).ToString() : url;
     }
 
     private static string? Text(JsonElement o, string name) =>
