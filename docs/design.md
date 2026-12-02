@@ -22,6 +22,16 @@ Status: **proposal**, for review. Nothing here is built yet. It goes with the di
 15. [Phases](#phases)
 16. [Open points](#open-points)
 
+More of the design, in their own documents:
+
+- [page-rules.md](page-rules.md): images, title, description and social cards, body, URL and slug, translations,
+  authors and trust, news, live and corrections, video, rich results, the paywall hook, the starter policy;
+- [site-and-crawl.md](site-and-crawl.md): languages and regions, site pages, the publication profile, robots and AI
+  crawlers, sitemaps, feeds, Web Stories, AMP, environments and leaks, caching and CDN;
+- [operations.md](operations.md): internal linking, the SEO workflow, health monitoring, Search Console, reports,
+  topic research, migration, validation and testing;
+- [dependencies.md](dependencies.md): what the platform and other modules need to change.
+
 ## What it owns
 
 | Module.Seo | Others keep |
@@ -306,12 +316,21 @@ Consumed: Content's post published, address changed and taken down events; Keywo
 caches). Raised: `seo.check-completed.v1`, `seo.policy-changed.v1` (renderers and Module.Readers refresh),
 `seo.redirects-changed.v1` (Site refreshes its cache).
 
-Permissions: `seo.policy`, `seo.redirects`. The publish override is Content's (`content.publish-override`).
+Also raised: `seo.issue-found.v1` (tasks, see [operations.md](operations.md)).
+
+Permissions: `seo.policy`, `seo.redirects`, `seo.review` (SEO sign-off), `seo.reports`, `seo.migration`. Content's:
+`content.publish-override`, `content.edit-seo`.
+
+Routes for the other documents (link suggestions, the orphan and health reports, Search Console, trends, migration)
+follow the same pattern and are listed when each phase is designed in detail.
 
 ## Screens
 
-- **SEO policy**: the rules with their levels and limits, keyword links, robots, sitemaps, redirects settings.
-- **Redirects**: a list to search, add, change and remove; the automatic ones shown apart.
+- **SEO policy**: the rules with their levels and limits, keyword links, robots and AI crawlers, sitemaps, the
+  publication profile, hosts and languages, AMP, sign-off per post kind, task routing.
+- **Redirects**: a list to search, add, change and remove, with pattern redirects.
+- **Reports**: the dashboard, orphans, broken links, 404s, heavy pages ([operations.md](operations.md)).
+- **Migration**: mapping, review, comparison, coverage.
 - **SEO panel**: a component Content's post editor and the ContentDesigner studio show. It lists the findings for the
   current language, jumps to the place of each, and re-checks on save.
 - English and Arabic, like the other modules.
@@ -327,19 +346,40 @@ Permissions: `seo.policy`, `seo.redirects`. The publish override is Content's (`
 | `suggestions` | Post id, version, culture, suggestions (JSON), dismissed concepts |
 | `redirects` | Manual redirects: from, to, status, until, who |
 | `indexnow_pings` | Host, addresses, when, answer |
+| `links` | The link graph: from post, to post or URL, anchor text, internal or external, last checked, status |
+| `not_found` | 404 paths and counts per day (from Site) |
+| `page_stats` | Render time and page weight per post (from Site) |
+| `search_stats` | Search Console: page, query, day, clicks, impressions, position (16 months) |
+| `index_status` | URL Inspection results per address |
+| `trends` | Topics from the trend sources, with their concept and score |
+| `migrations` | Uploaded old URLs, their matches and review state |
 
 ## Phases
 
-1. The platform's `IPublishCheck` contract and Content's use of it (with `content.publish-override`); then the
-   policy, built-in checks (rendering with `DynamicFields.Rendering`) and the SEO panel.
-2. Keyword links (`Seo.Linking`) in the renderer and Site's default template; keyword suggestions (the `IKeywordSuggester` contract, the cheap sources, the picker chips), then Module.Ai as a source.
-3. Sitemaps and robots.txt served through Site (Site's own become the fallback), the primary host, manual redirects.
-4. IndexNow.
-5. Export to the cloud Readers service.
+Each phase depends on the changes listed for it in [dependencies.md](dependencies.md).
+
+1. **The gate and the checks**: `IPublishCheck` and `content.publish-override`; the policy, the publication profile,
+   the built-in page rules ([page-rules.md](page-rules.md)) with rendering by `DynamicFields.Rendering`, and the SEO
+   panel. Storage renditions and focal points, the starter `seo` values.
+2. **Links and suggestions**: keyword links (`Seo.Linking`), the link graph, link suggestions, cornerstones,
+   `seo.related`; keyword suggestions (`IKeywordSuggester`, the cheap sources, the picker chips), then Module.Ai.
+3. **The site**: language subfolders, sitemaps (news, images, video), robots and AI crawlers, TDMRep, manual and
+   pattern redirects, the primary host, site pages (home, section, tag, author), breadcrumbs, feeds; the gateway
+   header and the indexable flag; AMP optional.
+4. **Workflow and health**: `content.edit-seo`, SEO tasks, sign-off, the 404, broken-link and heavy-page reports,
+   IndexNow, cache tags and `ICdnPurger`.
+5. **New kinds**: `post.live`, corrections, sources and authors (Organization), video key moments and captions,
+   `post.recipe`, `post.event`, `post.fact-check`; then `post.story` with the studio's story mode.
+6. **Search engines' data**: Search Console and Bing, reports, refresh tasks, query suggestions; topic research and
+   the Trends panel.
+7. **Migration and the cloud**: the migration tool; export to the cloud Readers service.
+
+Validation and golden-file tests ([operations.md](operations.md)) grow with every phase.
 
 ## Open points
 
 - The exact limits in the starter policy, per language (Arabic headlines run longer in characters).
 - Whether checks run on the rendered page always, or only on save and publish (cost).
-- Tag pages: Site has no tag or section pages yet, so keyword links use `sameAs` until it does.
 - How Content's public post carries the linking settings and the concepts (one call or two).
+- Who designs each change in [dependencies.md](dependencies.md), and in which order.
+- Podcasts (`post.podcast`, RSS per series), a later design; pageview analytics, outside Module.Seo.
