@@ -31,6 +31,7 @@ More of the design, in their own documents:
 - [operations.md](operations.md): internal linking, the SEO workflow, health monitoring, Search Console, reports,
   topic research, migration, validation and testing;
 - [dependencies.md](dependencies.md): what the platform and other modules need to change.
+- [rollout.md](rollout.md): the build order, phase 1 in waves.
 
 ## What it owns
 
@@ -97,6 +98,8 @@ Changes are versioned (who and when), so a check names the policy version it use
 
 `POST /api/seo/check` takes a post (id, version, culture). Content's SEO panel and the ContentDesigner studio call it;
 Content's publish step reaches it through the publish check contract.
+Checks run **when the post is saved, before publishing, and on "Validate"** in the SEO panel, not while the editor
+types.
 
 **Module.Seo renders the page itself** with `DynamicFields.Rendering`, in the site's order (the post's own design,
 its kind's template, the kind's Full display, the starter layout), drafts included when the caller may see them. So
@@ -356,7 +359,8 @@ follow the same pattern and are listed when each phase is designed in detail.
 
 ## Phases
 
-Each phase depends on the changes listed for it in [dependencies.md](dependencies.md).
+Each phase depends on the changes listed for it in [dependencies.md](dependencies.md). The build order is in
+[rollout.md](rollout.md).
 
 1. **The gate and the checks**: `IPublishCheck` and `content.publish-override`; the policy, the publication profile,
    the built-in page rules ([page-rules.md](page-rules.md)) with rendering by `DynamicFields.Rendering`, and the SEO
@@ -379,7 +383,5 @@ Validation and golden-file tests ([operations.md](operations.md)) grow with ever
 ## Open points
 
 - The exact limits in the starter policy, per language (Arabic headlines run longer in characters).
-- Whether checks run on the rendered page always, or only on save and publish (cost).
 - How Content's public post carries the linking settings and the concepts (one call or two).
-- Who designs each change in [dependencies.md](dependencies.md), and in which order.
 - Podcasts (`post.podcast`, RSS per series), a later design; pageview analytics, outside Module.Seo.
