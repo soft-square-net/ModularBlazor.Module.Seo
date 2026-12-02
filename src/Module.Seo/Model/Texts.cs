@@ -23,6 +23,7 @@ public static class Texts
         ["images"] = "Images",
         ["title"] = "Title",
         ["description"] = "Description",
+        ["social"] = "Social cards",
         ["body"] = "Body",
         ["links"] = "Links",
         ["address"] = "Address",

@@ -1,10 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Integration tests of Infrastructure: the SeoDbContext mappings and the specifications against a real
-       relational database (SQLite in memory), through the platform's repositories. -->
+       relational database (SQLite in memory), through the platform's repositories. Checks/: the checks' clients for
+       Content, DynamicFields and Storage over HTTP, POST /check in a test server, and the publish check against a policy
+       stored in the database. -->
+
+  <!-- The checks read the caller's request (HttpContext) and render with ASP.NET Core's HtmlRenderer. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.14" />
     <!-- The host-shared data layer (EF Core, the platform repositories), which the module compiles against only. -->
     <PackageReference Include="soft.square.net.WebApi.Data" Version="$(ModularBlazorPlatformVersion)" />
   </ItemGroup>
@@ -12,6 +20,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WebApi.Modules.Seo.Infrastructure\WebApi.Modules.Seo.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\WebApi.Modules.Seo.UseCases\WebApi.Modules.Seo.UseCases.csproj" />
+    <!-- The endpoint and the module's mediator (generated into the Web assembly). -->
+    <ProjectReference Include="..\..\src\WebApi.Modules.Seo.Web\WebApi.Modules.Seo.Web.csproj" />
+  </ItemGroup>
+
+  <!-- The posts, fields and images the unit tests check, shared. -->
+  <ItemGroup>
+    <Compile Include="..\WebApi.Modules.Seo.UnitTests\Checks\TestPosts.cs" Link="Checks\TestPosts.cs" />
   </ItemGroup>
 
 </Project>

@@ -74,6 +74,28 @@ public class StarterPolicyTests
         resolved.Level.ShouldBe(SeoLevel.Warning);
     }
 
+    [Theory]
+    [InlineData("ar", 60, 200)]
+    [InlineData("en", 50, 160)]
+    [InlineData(null, 50, 160)]
+    public void The_description_has_starter_limits_per_language_arabic_its_own(string? language, int min, int max)
+    {
+        var resolved = PolicyResolver.Resolve(Starter, RuleCatalog.BuiltIn, "post.news", language).Single(r => r.Rule == "description-length");
+
+        resolved.Limits["minChars"].ShouldBe(min);
+        resolved.Limits["maxChars"].ShouldBe(max);
+        resolved.Limits["maxPixels"].ShouldBe(920); // pixels are fair to both: the same limit
+    }
+
+    [Fact]
+    public void The_social_card_rules_and_the_lead_image_rule_are_warnings_with_their_limits()
+    {
+        Rule("og-set").Limits.ShouldBe(new Dictionary<string, int> { ["maxTitleChars"] = 90, ["maxDescriptionChars"] = 200, ["minImageWidth"] = 1200 });
+        Rule("x-set").Limits.ShouldBe(new Dictionary<string, int> { ["maxTitleChars"] = 70, ["maxDescriptionChars"] = 200, ["minImageWidth"] = 600 });
+        Rule("lead-image-required").Level.ShouldBe(SeoLevel.Warning);
+        RuleCatalog.Find("og-set")!.Group.ShouldBe(RuleGroups.Social);
+    }
+
     [Fact]
     public void The_starter_policy_is_valid()
     {

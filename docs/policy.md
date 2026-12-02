@@ -155,9 +155,9 @@ the stylesheet uses logical sides and theme colours only.
 
 ## For the next waves
 
-- **3a (checks)**: read the policy through `PolicyReader.CurrentAsync` and `PolicyResolver.Resolve`, or the
-  `resolve` endpoint; name the version in each check result (`ResolvedPolicyDto.Version`); add the measuring code per
-  rule key; Arabic starter limits per language are not set yet.
+- **3a (checks)**: built; see [checks.md](checks.md). The checks read the policy through `PolicyReader.CurrentAsync`
+  and `PolicyResolver.Resolve` and name its version in each result. The starter policy now sets Arabic description
+  limits (60–200 characters); tenants seeded before 3a keep the limits they saved.
 - **4a (SEO panel)**: `GET /policy/resolve?postKind=&language=` gives the panel what applies to the post being edited.
 - Other parts of the policy in the design (keyword links, robots, sitemaps, hosts, IndexNow, title templates) are not
   in the document yet; unknown parts are ignored on read, so adding them later keeps old versions readable.

@@ -3,7 +3,8 @@
 
   <!--
     Use cases: one folder per resource (Policy/, Rules/), each with Mediator commands and queries and their
-    handler, returning an Ardalis Result. Also the module's permissions, settings and DTOs.
+    handler, returning an Ardalis Result; Checks/ holds the page rules and the publish check. Also the module's
+    permissions, settings and DTOs.
     References Core only. The Module SDK compiles it against WebApi.SharedKernel, WebApi.Contracts and ASP.NET Core,
     all provided by the host. Mediator.Abstractions and Ardalis.Result are private: copied into the module's output
     and loaded in its own load context, so they unload with it.
@@ -17,6 +18,12 @@
   <ItemGroup>
     <PackageReference Include="Ardalis.Result" Version="$(ArdalisResultVersion)" />
     <PackageReference Include="Mediator.Abstractions" Version="$(MediatorVersion)" />
+    <!--
+      Private too: the checks render the post themselves with DynamicFields' displays (DisplayPageRenderer over .NET's
+      HtmlRenderer; Components.Web comes from ASP.NET Core) and read the page with AngleSharp.
+    -->
+    <PackageReference Include="soft.square.net.DynamicFields.Rendering" Version="$(DynamicFieldsRenderingVersion)" />
+    <PackageReference Include="AngleSharp" Version="$(AngleSharpVersion)" />
   </ItemGroup>
 
   <ItemGroup>

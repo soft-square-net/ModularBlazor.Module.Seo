@@ -1,0 +1,130 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using soft.square.net.DynamicFields.Rendering.Catalog;
+using soft.square.net.DynamicFields.Rendering.Host;
+using soft.square.net.DynamicFields.Rendering.Model;
+using soft.square.net.WebApi.Contracts.Tenancy;
+using soft.square.net.WebApi.Modules.Seo.UseCases;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
+
+namespace soft.square.net.WebApi.Modules.Seo.Infrastructure.Http;
+
+/// <summary>
+/// Calls other modules for a check through the gateway (<c>Seo:ApiBaseUrl</c>), never in process, <b>as the caller</b>:
+/// with their access token and tenant, so a check only ever sees what the caller may see. Scoped: one per request.
+/// </summary>
+public sealed class SeoGateway(IHttpClientFactory clients, IHttpContextAccessor accessor, ITenantContext tenant, IOptions<SeoOptions> options)
+{
+    public const string ClientName = "seo-checks";
+
+    /// <summary>The tenant the calls are for: the request's <c>X-Tenant</c>, else the resolved tenant.</summary>
+    public string? TenantId =>
+        accessor.HttpContext?.Request.Headers[TenancyNames.Header].ToString() is { Length: > 0 } header ? header : tenant.TenantId;
+
+    /// <summary>The address the request came in at (the gateway's public origin), for Storage's relative paths.</summary>
+    public string? RequestOrigin =>
+        accessor.HttpContext?.Request is { Host.HasValue: true } request ? $"{request.Scheme}://{request.Host.Value}" : null;
+
+    /// <summary>A client for the gateway: its base address (ending in '/'), the caller's token and the tenant.</summary>
+    public HttpClient Client()
+    {
+        var http = clients.CreateClient(ClientName);
+        http.BaseAddress = new Uri(options.Value.ApiBaseUrl.TrimEnd('/') + "/");
+        if (accessor.HttpContext?.Request.Headers.Authorization.ToString() is { Length: > 0 } authorization)
+            http.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", authorization);
+        if (TenantId is { } tenantId) http.DefaultRequestHeaders.TryAddWithoutValidation(TenancyNames.Header, tenantId);
+        return http;
+    }
+
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+}
+
+/// <summary>
+/// Content's post as the caller may see it: <c>GET /api/content/posts/{id}</c> (the working copy, its translations and
+/// slugs). 404 and 403 are "not found" (Content answers 404 to someone who may not read it); anything else that fails is
+/// "unavailable".
+/// </summary>
+public sealed class ContentPostSource(SeoGateway gateway, ILogger<ContentPostSource> log) : IPostSource
+{
+    public async Task<(PostReadStatus Status, SourcePost? Post)> GetAsync(string postId, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await gateway.Client().GetAsync($"api/content/posts/{Uri.EscapeDataString(postId)}", ct);
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden or HttpStatusCode.BadRequest) return (PostReadStatus.NotFound, null);
+            if (!response.IsSuccessStatusCode)
+            {
+                log.LogWarning("Content answered {Status} for post {Post}", (int)response.StatusCode, postId);
+                return (PostReadStatus.Unavailable, null);
+            }
+            var post = await response.Content.ReadFromJsonAsync<SourcePost>(SeoGateway.Json, ct);
+            return post?.Document is null ? (PostReadStatus.Unavailable, null) : (PostReadStatus.Found, post);
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException
+                                      || (e is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            log.LogWarning(e, "Content did not answer for post {Post}", postId);
+            return (PostReadStatus.Unavailable, null);
+        }
+    }
+}
+
+/// <summary>
+/// DynamicFields' fields and displays for the renderer: the library's <see cref="HttpRenderCatalogSource"/>
+/// (<c>GET /api/dynamicfields/fields/{key}/versions/{n}</c>, <c>POST /api/dynamicfields/displays/resolve</c>) through the
+/// gateway. Published field versions are cached for good, displays for five minutes, per tenant (the library's caches).
+/// </summary>
+public sealed class GatewayRenderCatalogSource(SeoGateway gateway) : IRenderCatalogSource
+{
+    public Task<RenderField?> FieldAsync(string key, int version, CancellationToken ct = default) => Source().FieldAsync(key, version, ct);
+
+    public Task<IReadOnlyList<DisplayResolution>> ResolveAsync(IReadOnlyList<DisplayRequest> requests, CancellationToken ct = default) =>
+        Source().ResolveAsync(requests, ct);
+
+    private HttpRenderCatalogSource Source()
+    {
+        var tenant = gateway.TenantId;
+        return new HttpRenderCatalogSource(gateway.Client(), () => tenant);
+    }
+}
+
+/// <summary>
+/// Storage's image information (<c>GET /api/storage/items/{id}/image</c>, as the caller): widths and heights for the
+/// lead image and social card rules, renditions for the page, the alternative text Storage keeps. A file that is not an
+/// image, or that Storage does not answer for, is left out.
+/// </summary>
+public sealed class StorageImageSource(SeoGateway gateway, ILogger<StorageImageSource> log) : IImageSource
+{
+    /// <summary>The most files looked up for one check.</summary>
+    public const int MaxFiles = 60;
+
+    public string? AssetOrigin => gateway.RequestOrigin;
+
+    public async Task<IReadOnlyDictionary<string, RenderImage>> ImagesAsync(IReadOnlyCollection<string> fileIds, CancellationToken ct)
+    {
+        var found = new Dictionary<string, RenderImage>(StringComparer.Ordinal);
+        if (fileIds.Count == 0) return found;
+        var http = gateway.Client();
+        foreach (var id in fileIds.Take(MaxFiles))
+        {
+            try
+            {
+                using var response = await http.GetAsync($"api/storage/items/{Uri.EscapeDataString(id)}/image", ct);
+                if (!response.IsSuccessStatusCode) continue; // not an image, gone, not the caller's to see
+                var info = await response.Content.ReadFromJsonAsync<JsonElement>(SeoGateway.Json, ct);
+                if (info.ValueKind == JsonValueKind.Object) found[id] = RenderImage.FromStorage(info) with { FileId = id };
+            }
+            catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException
+                                          || (e is TaskCanceledException && !ct.IsCancellationRequested))
+            {
+                log.LogDebug(e, "Storage did not answer for file {File}; it is left out of the check", id);
+                break;
+            }
+        }
+        return found;
+    }
+}

@@ -1,7 +1,11 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using soft.square.net.WebApi.Modules.Seo.Infrastructure;
+using soft.square.net.DynamicFields.Rendering;
+using soft.square.net.WebApi.Contracts.Publishing;
 using soft.square.net.WebApi.Modules.Seo.UseCases;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
 
@@ -21,6 +25,15 @@ public static class ServiceConfigs
         // The rules that exist (built-in now; other modules' rules join in wave 3a) and the current policy's reader.
         services.AddSingleton<IRuleCatalog, BuiltInRuleCatalog>();
         services.AddScoped<PolicyReader>();
+
+        // The checks: the page rules, the renderer (DynamicFields' displays), the checker, its kept answers, and the
+        // publish check Content asks before publishing (declared in the manifest as "seo").
+        foreach (var rule in BuiltInPageRules.All) services.AddSingleton(rule);
+        services.AddDynamicFieldsRendering();
+        services.AddMemoryCache();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<PostChecker>();
+        services.AddScoped<IPublishCheck, SeoPublishCheck>();
 
         services.AddMediatorSourceGen();
         return services;

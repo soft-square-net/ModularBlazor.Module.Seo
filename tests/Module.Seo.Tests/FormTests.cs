@@ -68,19 +68,21 @@ public class FormTests
         rule.Level = SeoLevel.Blocks;
         var o = rule.AddOverride(" POST.News ", null);
         o.Limits["minChars"] = 70;
-        rule.AddOverride(null, "ar"); // changes nothing yet
+        rule.AddOverride(null, "fr"); // changes nothing yet
 
         form.Fingerprint().ShouldNotBe(before);
         var setting = rule.ToSetting();
         setting.Level.ShouldBe(SeoLevel.Blocks);
         setting.Limits!.Keys.ShouldBe(["minChars", "maxPixels"], ignoreOrder: true);
-        setting.Overrides!.Count.ShouldBe(2);
-        setting.Overrides.First().PostKind.ShouldBe("post.news");
-        setting.Overrides.First().Limits.ShouldBe(new Dictionary<string, int> { ["minChars"] = 70 });
-        setting.Overrides.Last().Limits.ShouldBeNull();
+        // The starter policy's Arabic limits, then the two added.
+        setting.Overrides!.Count.ShouldBe(3);
+        setting.Overrides[0].Language.ShouldBe("ar");
+        setting.Overrides[1].PostKind.ShouldBe("post.news");
+        setting.Overrides[1].Limits.ShouldBe(new Dictionary<string, int> { ["minChars"] = 70 });
+        setting.Overrides[2].Limits.ShouldBeNull();
         rule.DefaultOf("maxChars").ShouldBe(160);
         form.NamedKinds().ShouldContain(" POST.News ");
-        form.NamedLanguages().ShouldBe(["ar"]);
+        form.NamedLanguages().ShouldBe(["ar", "fr"], ignoreOrder: true);
     }
 
     [Fact]

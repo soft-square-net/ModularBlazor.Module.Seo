@@ -18,5 +18,9 @@
   <PropertyGroup>
     <ArdalisResultVersion>10.1.0</ArdalisResultVersion>
     <MediatorVersion>3.0.2</MediatorVersion>
+    <!-- DynamicFields' displays rendered to HTML (the checks render the post themselves), from the soft-square-net feed. -->
+    <DynamicFieldsRenderingVersion>1.0.0-preview.1</DynamicFieldsRenderingVersion>
+    <!-- Reading the rendered page (headings, images, paragraphs). -->
+    <AngleSharpVersion>1.11.0</AngleSharpVersion>
   </PropertyGroup>
 </Project>

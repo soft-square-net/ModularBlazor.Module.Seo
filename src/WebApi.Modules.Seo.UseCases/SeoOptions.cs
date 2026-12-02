@@ -5,4 +5,16 @@ public sealed class SeoOptions
 {
     /// <summary>The largest page a list (the policy's history) returns.</summary>
     public int MaxPageSize { get; set; } = 100;
+
+    /// <summary>
+    /// The gateway's internal address, where the checks call Content (<c>{ApiBaseUrl}/api/content/posts/{id}</c>),
+    /// DynamicFields (fields and displays) and Storage (image sizes), with the caller's token and tenant.
+    /// </summary>
+    public string ApiBaseUrl { get; set; } = "http://localhost:5080";
+
+    /// <summary>
+    /// How long a check's answer is kept for the same post version, language and policy version, in minutes (0: never
+    /// kept). The SEO panel and the publish step then don't render the same version twice. Default 5.
+    /// </summary>
+    public int CheckCacheMinutes { get; set; } = 5;
 }
