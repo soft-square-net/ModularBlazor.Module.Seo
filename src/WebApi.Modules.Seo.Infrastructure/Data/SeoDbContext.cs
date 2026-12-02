@@ -5,6 +5,7 @@ using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Data.Messaging;
 using soft.square.net.WebApi.Modules.Seo.Core.LinkGraph;
 using soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
+using soft.square.net.WebApi.Modules.Seo.Core.Suggestions;
 
 namespace soft.square.net.WebApi.Modules.Seo.Infrastructure.Data;
 
@@ -39,6 +40,11 @@ public sealed class SeoDbContext(DbContextOptions<SeoDbContext> options, ITenant
 
     public DbSet<Cornerstone> Cornerstones => Set<Cornerstone>();
 
+    /// <summary>The keyword suggestions, as the sources last answered, and what editors dismissed (wave 7b).</summary>
+    public DbSet<StoredSuggestions> Suggestions => Set<StoredSuggestions>();
+
+    public DbSet<DismissedSuggestion> DismissedSuggestions => Set<DismissedSuggestion>();
+
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
@@ -49,6 +55,7 @@ public sealed class SeoDbContext(DbContextOptions<SeoDbContext> options, ITenant
             modelBuilder.Entity<SeoPolicy>().Property(p => p.Document).HasColumnType("NCLOB");
             modelBuilder.Entity<PolicyVersion>().Property(v => v.Document).HasColumnType("NCLOB");
             modelBuilder.Entity<OutboxMessage>().Property(m => m.Envelope).HasColumnType("NCLOB");
+            modelBuilder.Entity<StoredSuggestions>().Property(s => s.Answers).HasColumnType("NCLOB");
         }
     }
 }

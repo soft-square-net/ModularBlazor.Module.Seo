@@ -7,6 +7,7 @@ using soft.square.net.WebApi.Modules.Seo.Infrastructure.Http;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Links;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Suggestions;
 
 namespace soft.square.net.WebApi.Modules.Seo.Infrastructure;
 
@@ -27,6 +28,7 @@ public static class InfrastructureServiceExtensions
         services.AddIntegrationEvents<SeoDbContext>(o => o.Source = "seo");
         services.AddScoped<IPolicyHistory, PolicyHistory>();
         services.AddScoped<ILinkGraphStore, LinkGraphStore>();
+        services.AddScoped<ISuggestionStore, SuggestionStore>();
 
         // After AddTenantDbContext's migration initializer: the host runs tenant initializers in registration order.
         services.AddScoped<StarterPolicySeeder>();
@@ -44,6 +46,8 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IImageSource, StorageImageSource>();
         // The check's keyword links read the post's concepts from Keywords, as the caller.
         services.AddScoped<IConceptSource, KeywordsConceptSource>();
+        // The keyword suggestions' text match and the "a strong match left out" rule read the tenant's concepts (wave 7b).
+        services.AddScoped<IConceptDirectory, KeywordsConceptDirectory>();
         // The link graph reads published posts and their pages as readers get them (anonymous, the event's tenant).
         services.AddScoped<IPublishedPostSource, ContentPublishedPostSource>();
         return services;

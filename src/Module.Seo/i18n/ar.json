@@ -277,5 +277,17 @@
   "Tag pages path": "مسار صفحات الوسوم",
   "no tag pages yet": "لا صفحات وسوم بعد",
   "Links per post counts the post's own links first. The tag pages path is like /tag: a keyword links to /tag/its-slug.": "يُحسب عدد الروابط بدءًا بروابط المنشور نفسه. مسار صفحات الوسوم مثل /tag: فترتبط الكلمة المفتاحية بالمسار /tag/معرّفها.",
-  "(site address)": "(عنوان الموقع)"
+  "(site address)": "(عنوان الموقع)",
+  "Suggested keywords": "كلمات مفتاحية مقترحة",
+  "No suggestions: the post already carries what its text and similar posts name.": "لا اقتراحات: يحمل المنشور ما يذكره نصه والمنشورات المشابهة.",
+  "Keywords": "الكلمات المفتاحية",
+  "About": "عن",
+  "Mentions": "يذكر",
+  "new": "جديد",
+  "Add": "إضافة",
+  "Dismiss": "استبعاد",
+  "Save your changes first to add a suggestion here.": "احفظ تغييراتك أولًا لتضيف اقتراحًا من هنا.",
+  "Keywords are the same in every language: add them in {0}.": "الكلمات المفتاحية واحدة في كل اللغات: أضفها في {0}.",
+  "Not answering: {0}": "لا يجيب: {0}",
+  "{0} is added to the post.": "أُضيف {0} إلى المنشور."
 }

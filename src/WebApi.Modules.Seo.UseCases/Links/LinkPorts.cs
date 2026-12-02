@@ -43,6 +43,18 @@ public interface ILinkGraphStore
     /// <summary>The ids of published posts naming any of these concepts, newest first, at most <paramref name="take"/>.</summary>
     Task<IReadOnlyList<int>> PostsNamingAsync(IReadOnlyCollection<string> conceptIds, int take, CancellationToken ct);
 
+    /// <summary>The ids of published posts in a section (primary category), newest first, at most <paramref name="take"/> (wave 7b).</summary>
+    Task<IReadOnlyList<int>> PostsInSectionAsync(string section, int take, CancellationToken ct);
+
+    /// <summary>The ids of published posts with a page whose title contains <paramref name="text"/>, newest first, at most <paramref name="take"/>.</summary>
+    Task<IReadOnlyList<int>> PostsTitledAsync(string text, int take, CancellationToken ct);
+
+    /// <summary>
+    /// The published posts no other post links to (no link of another post's page points at them), newest first: the
+    /// page asked for and how many there are in all.
+    /// </summary>
+    Task<(IReadOnlyList<IndexedPost> Posts, int Total)> OrphansAsync(int skip, int take, CancellationToken ct);
+
     Task<Cornerstone?> CornerstoneAsync(int postId, CancellationToken ct);
 
     Task<IReadOnlyList<Cornerstone>> CornerstonesAsync(CancellationToken ct);

@@ -11,6 +11,7 @@ using soft.square.net.Seo.Linking.Rendering;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Suggestions;
 
 namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 
@@ -32,11 +33,21 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 /// twice. Content counts the version up on every change, so a kept answer is never one of an older text. Answers with
 /// drafts are never kept: a display draft changes without the post's version.
 /// </para>
+/// <para>
+/// Wave 7b: when the policy turns on <c>strong-match-missing</c>, the tenant's concepts (<see cref="IConceptDirectory"/>)
+/// are matched in the page's text (<see cref="ConceptMatcher"/>, the keyword suggestions' text match) and the editor's
+/// dismissals on the post are read, so the rule warns of a concept the text names strongly that the post leaves out. The
+/// dismissals are part of the kept answer's key: a dismissal shows at the next check.
+/// </para>
 /// </summary>
 public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs, IImageSource images, IConceptSource conceptSource,
     DisplayPageRenderer renderer, SeoRenderScope renderScope, PolicyReader policies, IRuleCatalog ruleCatalog, IEnumerable<IPageRule> rules,
-    IMemoryCache cache, ITenantContext tenant, IOptions<SeoOptions> options, TimeProvider clock, ILogger<PostChecker> log)
+    IMemoryCache cache, ITenantContext tenant, IOptions<SeoOptions> options, TimeProvider clock, ILogger<PostChecker> log,
+    IConceptDirectory? directory = null, ISuggestionStore? suggestionStore = null)
 {
+    /// <summary>The rule that warns of a concept the text names strongly that the post leaves out.</summary>
+    public const string StrongMatchRule = "strong-match-missing";
+
     /// <summary>The display checks render: the post page.</summary>
     public const string Display = "full";
 
@@ -100,6 +111,13 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
         return null;
     }
 
+    /// <summary>Reads a post as the caller (null culture checks nothing more): 404 when they may not read it.</summary>
+    public async Task<Result<SourcePost>> ReadPostAsync(string postId, CancellationToken ct)
+    {
+        if (Invalid(postId, null) is { } invalid) return invalid.Map(_ => default(SourcePost)!);
+        return await ReadAsync(postId, ct);
+    }
+
     private async Task<Result<SourcePost>> ReadAsync(string postId, CancellationToken ct)
     {
         var (status, post) = await posts.GetAsync(postId.Trim(), ct);
@@ -120,23 +138,21 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
 
         var policy = await policies.CurrentAsync(ct);
         var arabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
-        var key = $"seo-check|{tenant.TenantId}|{post.Id}|{post.Version}|{language.Culture.ToLowerInvariant()}|{policy.Version}|{(arabic ? "ar" : "en")}";
+        var resolved = PolicyResolver.Resolve(policy.Policy, ruleCatalog.Rules, post.PostKind, PolicyLanguage(language.Culture));
+        var matching = directory is not null && resolved.Any(r => r.Rule == StrongMatchRule && r.Available && r.Level != SeoLevel.Off);
+        IReadOnlyList<string> dismissed = matching && suggestionStore is not null
+            ? [.. (await suggestionStore.DismissedAsync(post.Id, ct)).Select(d => d.Key).Order(StringComparer.Ordinal)]
+            : [];
+        var key = $"seo-check|{tenant.TenantId}|{post.Id}|{post.Version}|{language.Culture.ToLowerInvariant()}|{policy.Version}|{(arabic ? "ar" : "en")}|{string.Join(',', dismissed)}";
         if (!drafts && cache.TryGetValue(key, out CheckResultDto? kept) && kept is not null) return kept;
 
         var notes = new List<string>();
         if (version is { } asked && asked != post.Version)
             notes.Add($"Version {asked} was asked; the post is at version {post.Version} now, and that is what was checked.");
 
-        RenderCatalog catalog;
-        try { catalog = await new RenderCatalogLoader(catalogs) { Drafts = drafts }.LoadAsync(language.Tree, Display, Device.Default, ct); }
-        catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException
-                                      || (e is TaskCanceledException && !ct.IsCancellationRequested))
-        {
-            log.LogWarning(e, "DynamicFields did not answer for the check of post {Post}", post.Id);
-            return Result<CheckResultDto>.Unavailable("DynamicFields could not be reached to render the post.");
-        }
-        if (catalog.Field(language.Tree.Field, language.Tree.FieldVersion) is not { } rootField)
-            return Result<CheckResultDto>.Unavailable($"DynamicFields gave no field {language.Tree.Field} version {language.Tree.FieldVersion} to render the post with.");
+        var loaded = await CatalogAsync(post, language, drafts, ct);
+        if (!loaded.IsSuccess) return loaded.Map(_ => default(CheckResultDto)!);
+        var (catalog, rootField) = loaded.Value;
 
         var found = await images.ImagesAsync([.. FileIds(language.Tree, catalog)], ct);
         var sources = new RenderSources { Images = found, AssetOrigin = images.AssetOrigin };
@@ -150,15 +166,23 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
             Publisher = profile?.Name is { Length: > 0 } name ? new RenderPublisher(name, profile.PrimaryHost is { } host ? "https://" + host : null) : null,
             Now = clock.GetUtcNow()
         };
-        await PrepareScopeAsync(post, language, catalog, policy.Policy, policy.Version, notes, ct);
+        var named = await PrepareScopeAsync(post, language, catalog, policy.Policy, policy.Version, notes, ct);
         var rendered = await renderer.RenderAsync(new DisplayRenderRequest(language.Tree, catalog, Display, Device.Default, language.Culture,
             RenderMode.Page, sources, page, Preview: true));
         var context = new CheckContext(language, rootField, catalog, sources, rendered,
-            PageFacts.Read(rendered.Html, CheckContext.BodyTextOf(language.Tree, catalog)), arabic);
+            PageFacts.Read(rendered.Html, CheckContext.BodyTextOf(language.Tree, catalog)), arabic)
+        {
+            Named = named,
+            Dismissed = dismissed.ToHashSet(StringComparer.Ordinal)
+        };
+        if (matching)
+        {
+            if (await directory!.ConceptsAsync(ct) is { } concepts) context.Matches = ConceptMatcher.Find(PostText.From(context, named), concepts);
+            else context.Notes.Add("Keywords did not answer: the concepts the text names could not be looked up (strong-match-missing).");
+        }
 
         var findings = new List<(int Order, CheckFindingDto Finding)>();
         var notChecked = new List<string>();
-        var resolved = PolicyResolver.Resolve(policy.Policy, ruleCatalog.Rules, post.PostKind, PolicyLanguage(language.Culture));
         for (var order = 0; order < resolved.Count; order++)
         {
             var rule = resolved[order];
@@ -201,7 +225,7 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
     /// concepts for <c>seo.related</c>. When Keywords does not answer, the page is checked without keyword links and a note
     /// says so.
     /// </summary>
-    private async Task PrepareScopeAsync(SourcePost post, PostLanguage language, IRenderCatalog catalog, PolicyDocument policy, int policyVersion,
+    private async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> PrepareScopeAsync(SourcePost post, PostLanguage language, IRenderCatalog catalog, PolicyDocument policy, int policyVersion,
         List<string> notes, CancellationToken ct)
     {
         var named = NamedConcepts(language.Tree, catalog);
@@ -220,6 +244,55 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
         renderScope.Concepts = [.. named.Keys];
         renderScope.Related = null;
         renderScope.LinksAdded = [];
+        return named;
+    }
+
+    /// <summary>The fields and displays to render a post's language with, and its root field.</summary>
+    private async Task<Result<(RenderCatalog Catalog, RenderField Root)>> CatalogAsync(SourcePost post, PostLanguage language, bool drafts, CancellationToken ct)
+    {
+        RenderCatalog catalog;
+        try { catalog = await new RenderCatalogLoader(catalogs) { Drafts = drafts }.LoadAsync(language.Tree, Display, Device.Default, ct); }
+        catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException
+                                      || (e is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            log.LogWarning(e, "DynamicFields did not answer to render post {Post}", post.Id);
+            return Result<(RenderCatalog, RenderField)>.Unavailable("DynamicFields could not be reached to render the post.");
+        }
+        if (catalog.Field(language.Tree.Field, language.Tree.FieldVersion) is not { } rootField)
+            return Result<(RenderCatalog, RenderField)>.Unavailable($"DynamicFields gave no field {language.Tree.Field} version {language.Tree.FieldVersion} to render the post with.");
+        return (catalog, rootField);
+    }
+
+    /// <summary>
+    /// The text of one language of a post (null: its original language) as the keyword suggestions read it: the page
+    /// rendered with the published displays, without keyword links, related posts or images (none of them is text), read
+    /// like the checks read it. The caller must be able to read the post (Content decides; 404 otherwise).
+    /// </summary>
+    public async Task<Result<PostText>> ReadTextAsync(string postId, string? culture, CancellationToken ct)
+    {
+        if (Invalid(postId, culture) is { } invalid) return invalid.Map(_ => default(PostText)!);
+        var read = await ReadAsync(postId, ct);
+        if (!read.IsSuccess) return read.Map(_ => default(PostText)!);
+        var post = read.Value;
+        if (post.Document.SchemaId == SourceDocument.LegacySchemaId)
+            return Result<PostText>.Invalid(new ValidationError("PostKind", "This post has no kind of DynamicFields to read it with; give it one first."));
+        if (PostLanguage.Of(post, culture) is not { } language)
+            return Result<PostText>.Invalid(new ValidationError(nameof(culture), $"The post has no {culture} translation."));
+
+        var loaded = await CatalogAsync(post, language, false, ct);
+        if (!loaded.IsSuccess) return loaded.Map(_ => default(PostText)!);
+        var (catalog, rootField) = loaded.Value;
+        renderScope.KeywordLinks = null;
+        renderScope.PostId = post.Id.ToString(CultureInfo.InvariantCulture);
+        renderScope.Concepts = [];
+        renderScope.Related = [];
+        renderScope.LinksAdded = [];
+        var sources = new RenderSources { Images = new Dictionary<string, RenderImage>(), AssetOrigin = images.AssetOrigin };
+        var rendered = await renderer.RenderAsync(new DisplayRenderRequest(language.Tree, catalog, Display, Device.Default, language.Culture,
+            RenderMode.Page, sources, new PageInfo { OriginalLanguage = language.OriginalLanguage, Now = clock.GetUtcNow() }, Preview: true));
+        var context = new CheckContext(language, rootField, catalog, sources, rendered,
+            PageFacts.Read(rendered.Html, CheckContext.BodyTextOf(language.Tree, catalog)));
+        return PostText.From(context, NamedConcepts(language.Tree, catalog));
     }
 
     /// <summary>

@@ -155,6 +155,40 @@ public sealed class PanelPost
     }
 
     /// <summary>
+    /// The body of <c>PUT /api/content/posts/{id}</c> that adds a suggested concept to one of the post's Keyword values
+    /// (wave 7b, "Add" in the suggestions): the value keeps what it names, and gets the concept's id after them (a value
+    /// holding one concept gets it in place of the one it had).
+    /// </summary>
+    public JsonObject AddConceptRequest(string key, string conceptId, bool multiple)
+    {
+        var document = (JsonObject)Document.DeepClone();
+        var root = document["content"] as JsonObject ?? new JsonObject();
+        document["content"] = root;
+        root[key] = WithConcept(root[key], conceptId, multiple);
+        return new JsonObject
+        {
+            ["version"] = Version,
+            ["title"] = Title,
+            ["body"] = Body ?? "",
+            ["document"] = document
+        };
+    }
+
+    /// <summary>A Keyword value with one more concept (ids are kept as they were written: text or numbers).</summary>
+    public static JsonNode WithConcept(JsonNode? value, string conceptId, bool multiple)
+    {
+        if (!multiple) return JsonValue.Create(conceptId);
+        var items = value switch
+        {
+            JsonArray array => array.Where(i => i is not null).Select(i => i!.DeepClone()).ToList(),
+            JsonValue single when single.ToString() is { Length: > 0 } => [single.DeepClone()],
+            _ => new List<JsonNode>()
+        };
+        if (!items.Any(i => string.Equals(i.ToString(), conceptId, StringComparison.Ordinal))) items.Add(JsonValue.Create(conceptId));
+        return new JsonArray([.. items]);
+    }
+
+    /// <summary>
     /// The body of <c>PUT /api/content/posts/{id}/translations/{language}</c>: the language's whole overlay as it is, with
     /// the form's texts on the root. Each translated text carries the hash of the original value it translates (as
     /// DynamicFields' translate dialog writes it), so the translation is current; an empty text is left out, and readers

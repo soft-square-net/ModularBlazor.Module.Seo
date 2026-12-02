@@ -172,3 +172,11 @@
 .seo-card-title { font-weight: 600; color: var(--mud-palette-text-primary); }
 .seo-card-description { font-size: 0.8125rem; color: var(--mud-palette-text-secondary); }
 .seo-image-field { display: grid; gap: 4px; margin-block: 8px; }
+
+/* Keyword suggestions (wave 7b) */
+.seo-suggestion-group { margin: 0.5rem 0 0.25rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.seo-suggestion-list { list-style: none; margin: 0; padding: 0; }
+.seo-suggestion { padding: 0.375rem 0; border-bottom: 1px solid var(--mud-palette-lines-default); }
+.seo-suggestion:last-child { border-bottom: none; }
+.seo-suggestion-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.seo-suggestion-name { font-weight: 500; }

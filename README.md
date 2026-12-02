@@ -4,7 +4,7 @@ SEO for a [ModularBlazor](https://github.com/soft-square-net/ModularBlazor.Platf
 the tenant's SEO policy and the checks on posts, keyword links in the body, sitemaps, robots.txt, redirects and
 IndexNow.
 
-**Status: wave 6c of [the rollout](docs/rollout.md).** The module has the **SEO policy** (rules and levels per post
+**Status: wave 7b of [the rollout](docs/rollout.md).** The module has the **SEO policy** (rules and levels per post
 kind and language, versioned, starting from the starter policy) and the **publication profile** per language, with
 their screens, API and data; the **checks** on a post's rendered page (`POST /api/seo/check`, and the publish check);
 and the **SEO panel** that Content's post page and the ContentDesigner studio show. The whole design is in
@@ -12,6 +12,8 @@ and the **SEO panel** that Content's post page and the ContentDesigner studio sh
 and [docs/panel.md](docs/panel.md). **`Seo.Linking`**, the library that adds keyword links to a rendered body, is
 built and tested ([docs/linking.md](docs/linking.md)) and wired into rendering through `Seo.Linking.Rendering`, with
 the **link graph**, **cornerstones** and the **`seo.related`** display node ([docs/links.md](docs/links.md)).
+**Keyword suggestions** (the cheap sources, merged and kept per version, dismissed per post), the rule "a strong
+match left out", **link suggestions** and the **orphan report** are in [docs/suggestions.md](docs/suggestions.md).
 
 ## Layout
 

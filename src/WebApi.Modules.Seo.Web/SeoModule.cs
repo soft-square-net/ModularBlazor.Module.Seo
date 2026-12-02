@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Contracts;
 using soft.square.net.WebApi.Contracts.Providers;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Suggestions;
 using soft.square.net.WebApi.Modules.Seo.Web.Configurations;
 
 namespace soft.square.net.WebApi.Modules.Seo.Web;
@@ -29,8 +30,15 @@ public sealed class SeoModule : IRuntimeModule
         Permissions = SeoPermissions.All,
         // Integration event patterns this module handles: Content's publication events, for the link graph (wave 6c).
         Subscriptions = SeoEvents.Subscriptions,
-        // Content asks it before publishing a post version (IPublishCheck, registered in the module's services).
-        Providers = [new ModuleProvider(ProviderContracts.PublishCheck, SeoPublishCheck.ProviderKey)]
+        // Content asks it before publishing a post version (IPublishCheck, registered in the module's services); the
+        // keyword suggestions' cheap sources (IKeywordSuggester, wave 7b), which any module asking IKeywordSuggesters gets.
+        Providers =
+        [
+            new ModuleProvider(ProviderContracts.PublishCheck, SeoPublishCheck.ProviderKey),
+            new ModuleProvider(ProviderContracts.KeywordSuggester, TextMatchSuggester.ProviderKey),
+            new ModuleProvider(ProviderContracts.KeywordSuggester, UsedTogetherSuggester.ProviderKey),
+            new ModuleProvider(ProviderContracts.KeywordSuggester, SectionSuggester.ProviderKey)
+        ]
     };
 
     public void ConfigureServices(IServiceCollection services, IConfiguration settings) => services.AddServiceConfigs(settings);

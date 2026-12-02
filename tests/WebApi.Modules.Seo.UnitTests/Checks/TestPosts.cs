@@ -15,6 +15,8 @@ using soft.square.net.WebApi.Modules.Seo.UseCases;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Suggestions;
+using soft.square.net.WebApi.Modules.Seo.Core.Suggestions;
 
 namespace soft.square.net.WebApi.Modules.Seo.Tests.Checks;
 
@@ -216,7 +218,8 @@ public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSourc
 
     /// <summary>A checker over these sources, the given policy (none stored: the starter policy) and tenant.</summary>
     public PostChecker Checker(PolicyDocument? policy = null, string tenant = "acme", IMemoryCache? cache = null, int cacheMinutes = 5,
-        IReadRepository<SeoPolicy>? policies = null, IEnumerable<IPageRule>? rules = null, IRenderCatalogSource? catalogs = null)
+        IReadRepository<SeoPolicy>? policies = null, IEnumerable<IPageRule>? rules = null, IRenderCatalogSource? catalogs = null,
+        IConceptDirectory? directory = null, ISuggestionStore? suggestions = null)
     {
         IRuleCatalog catalog = new BuiltInRuleCatalog();
         if (policies is null)
@@ -233,7 +236,8 @@ public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSourc
             .AddSingleton<IRelatedPostSource>(new ListedRelatedPosts(this)).BuildServiceProvider();
         return new PostChecker(this, catalogs ?? this, this, this, new DisplayPageRenderer(services, NullLoggerFactory.Instance),
             services.GetRequiredService<SeoRenderScope>(), new PolicyReader(policies, catalog), catalog, rules ?? BuiltInPageRules.All, cache ?? new MemoryCache(new MemoryCacheOptions()), tenants,
-            Options.Create(new SeoOptions { CheckCacheMinutes = cacheMinutes }), new FixedTime(), NullLogger<PostChecker>.Instance);
+            Options.Create(new SeoOptions { CheckCacheMinutes = cacheMinutes }), new FixedTime(), NullLogger<PostChecker>.Instance,
+            directory, suggestions);
     }
 
     private sealed class ListedRelatedPosts(TestSources sources) : IRelatedPostSource
@@ -251,4 +255,57 @@ public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSourc
 public static class TestClockTime
 {
     public static readonly DateTimeOffset Now = new(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
+}
+
+/// <summary>Keywords' concept list for the text match, in memory; <see cref="Down"/>: Keywords does not answer.</summary>
+public sealed class TestDirectory : IConceptDirectory
+{
+    public List<DirectoryConcept> Concepts { get; } = [];
+    public bool Down { get; set; }
+    public int Reads { get; private set; }
+
+    public TestDirectory Add(string id, string name, string? type = null, params string[] labels)
+    {
+        Concepts.Add(new DirectoryConcept(id, name, type, [name, .. labels]));
+        return this;
+    }
+
+    public Task<IReadOnlyList<DirectoryConcept>?> ConceptsAsync(CancellationToken ct)
+    {
+        Reads++;
+        return Task.FromResult<IReadOnlyList<DirectoryConcept>?>(Down ? null : [.. Concepts]);
+    }
+
+    /// <summary>The concepts the tests name: Cairo (a city), the metro, Giza, New Cairo, in English and Arabic.</summary>
+    public static TestDirectory Cairo() => new TestDirectory()
+        .Add("102", "Cairo", "City", "القاهرة")
+        .Add("101", "Metro", "Thing", "metro line", "مترو")
+        .Add("103", "Giza", "City", "الجيزة")
+        .Add("104", "New Cairo", "City", "القاهرة الجديدة");
+}
+
+/// <summary>The stored suggestions and dismissals, in memory.</summary>
+public sealed class TestSuggestionStore : ISuggestionStore
+{
+    public List<StoredSuggestions> Stored { get; } = [];
+    public List<DismissedSuggestion> Dismissed { get; } = [];
+    public int Saves { get; private set; }
+
+    public Task<StoredSuggestions?> StoredAsync(int postId, string culture, string language, CancellationToken ct) =>
+        Task.FromResult(Stored.FirstOrDefault(s => s.PostId == postId && s.Culture == culture.ToLowerInvariant() && s.Language == language));
+
+    public void Add(StoredSuggestions stored) => Stored.Add(stored);
+
+    public Task<IReadOnlyList<DismissedSuggestion>> DismissedAsync(int postId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<DismissedSuggestion>>([.. Dismissed.Where(d => d.PostId == postId)]);
+
+    public void Add(DismissedSuggestion dismissed) => Dismissed.Add(dismissed);
+
+    public void Remove(DismissedSuggestion dismissed) => Dismissed.Remove(dismissed);
+
+    public Task SaveAsync(CancellationToken ct)
+    {
+        Saves++;
+        return Task.CompletedTask;
+    }
 }
