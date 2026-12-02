@@ -319,6 +319,31 @@ public class PageRuleTests
         One(result, "body-min-words").Measure.ShouldBe(new CheckMeasureDto(120, 150, "words"));
     }
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public async Task A_paragraph_of_plain_text_is_counted(string culture)
+    {
+        // The body migration makes the old plain body a paragraph's text: rich text with no <p> in it.
+        var plain = new SourceNode("body-text", "block.paragraph", 1, J(new { text = Words(80, culture) }), default, null);
+
+        var result = await CheckAsync(Post(GoodValues(culture), [plain, Paragraph("p2", Words(40, culture))]));
+
+        One(result, "body-min-words").Measure.ShouldBe(new CheckMeasureDto(120, 150, "words"));
+    }
+
+    [Fact]
+    public void Bare_text_keeps_its_place_in_the_reading_order()
+    {
+        var html = "<article data-df-field=\"post.news\"><div data-df-field=\"block.paragraph\"><div data-df-property=\"text\">First words here</div></div>"
+                   + "<div data-df-field=\"block.paragraph\"><div data-df-property=\"text\"><p>Second</p></div></div></article>";
+
+        var facts = PageFacts.Read(html, (field, property) => field == "block.paragraph" && property == "text");
+
+        facts.Body.Select(p => p.Text).ShouldBe(["First words here", "Second"]);
+        facts.BodyWords.ShouldBe(4);
+    }
+
     [Fact]
     public async Task The_minimum_is_per_post_kind()
     {
