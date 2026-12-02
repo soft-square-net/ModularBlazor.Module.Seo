@@ -46,6 +46,8 @@ public sealed class StarterPolicySeedTests : IDisposable
             new IntegrationEventContext(), new IntegrationEventsSettings<SeoDbContext>(new IntegrationEventsOptions { Source = "seo" })));
         services.AddSingleton<TimeProvider>(new FixedClock(Now));
         services.AddScoped<StarterPolicySeeder>();
+        services.AddScoped<IPolicyHistory>(sp => new PolicyHistory(sp.GetRequiredService<SeoDbContext>()));
+        services.AddScoped<StarterPolicyUpgrader>();
         return services.BuildServiceProvider();
     }
 
@@ -96,6 +98,28 @@ public sealed class StarterPolicySeedTests : IDisposable
         (await check.Policies.SingleAsync(Ct)).Version.ShouldBe(2);
         (await check.PolicyVersions.CountAsync(Ct)).ShouldBe(2);
         (await check.Set<OutboxMessage>().CountAsync(Ct)).ShouldBe(1); // only the seed's; the edit above bypassed the handler
+    }
+
+    [Fact]
+    public async Task Activation_gives_a_policy_seeded_before_3a_the_Arabic_limits_once()
+    {
+        await using (var context = _database.For("acme"))
+        {
+            var starter = StarterPolicy.Create();
+            var before3a = starter with { Rules = [.. starter.Rules.Select(r => r.Rule == "description-length" ? r with { Overrides = null } : r)] };
+            context.Add(SeoPolicy.Create(before3a, RuleCatalog.Find, SeoPolicy.StarterActor, Now, StarterPolicySeeder.Comment));
+            await context.SaveChangesAsync(Ct);
+        }
+        await using var module = Module();
+
+        await InitializeAsync(module, "acme");
+        await InitializeAsync(module, "acme"); // again: nothing more
+
+        await using var check = _database.For("acme");
+        var policy = await check.Policies.SingleAsync(Ct);
+        policy.Version.ShouldBe(2);
+        PolicyJson.Write(policy.Read()).ShouldBe(PolicyJson.Write(StarterPolicy.Create()));
+        (await check.PolicyVersions.SingleAsync(v => v.Number == 2, Ct)).Comment.ShouldBe(StarterPolicyUpgrader.Comment);
     }
 
     [Fact]

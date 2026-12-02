@@ -25,4 +25,7 @@ public sealed class PolicyHistory(SeoDbContext db) : IPolicyHistory
         var found = await db.PolicyVersions.AsNoTracking().FirstOrDefaultAsync(v => v.Number == version, ct);
         return found is null ? null : new PolicySnapshot(found.Number, false, found.SavedBy, found.SavedAt, found.Comment, found.Read());
     }
+
+    public Task<bool> HasVersionAsync(string savedBy, string comment, CancellationToken ct) =>
+        db.PolicyVersions.AsNoTracking().AnyAsync(v => v.SavedBy == savedBy && v.Comment == comment, ct);
 }

@@ -12,6 +12,7 @@ rules of [page-rules.md](page-rules.md).
 - [Built-in rules](#built-in-rules)
 - [Measuring text](#measuring-text)
 - [Glyph widths](#glyph-widths)
+- [Existing tenants](#existing-tenants)
 - [Not checked yet](#not-checked-yet)
 
 ## When checks run
@@ -142,6 +143,14 @@ powershell -File tools/glyph-widths.ps1 > glyphs.txt
 ```
 
 and paste the entries into the two dictionaries.
+
+## Existing tenants
+
+A policy seeded before 3a has no Arabic description limits. When the module is next activated for the tenant,
+`StarterPolicyUpgrader` (run by the tenant initializer after the seeder) saves them as the policy's next version, by
+`seo:starter` with the comment "The starter limits per language (Arabic descriptions)", and announces it like any save.
+It adds only the limits the tenant's own Arabic override does not set, leaves out a rule the policy leaves out, and runs
+once: not when version 1 already had the limits, and not after it has saved its version.
 
 ## Not checked yet
 
