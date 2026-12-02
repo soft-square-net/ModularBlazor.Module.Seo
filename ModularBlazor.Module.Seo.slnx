@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WebApi.Modules.Seo.Core/WebApi.Modules.Seo.Core.csproj" />
+    <Project Path="src/WebApi.Modules.Seo.UseCases/WebApi.Modules.Seo.UseCases.csproj" />
+    <Project Path="src/WebApi.Modules.Seo.Infrastructure/WebApi.Modules.Seo.Infrastructure.csproj" />
+    <Project Path="src/WebApi.Modules.Seo.Web/WebApi.Modules.Seo.Web.csproj" />
+    <Project Path="src/WebApi.Modules.Seo.Client/WebApi.Modules.Seo.Client.csproj" />
+    <Project Path="src/Module.Seo/Module.Seo.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WebApi.Modules.Seo.UnitTests/WebApi.Modules.Seo.UnitTests.csproj" />
+    <Project Path="tests/WebApi.Modules.Seo.IntegrationTests/WebApi.Modules.Seo.IntegrationTests.csproj" />
+    <Project Path="tests/Module.Seo.Tests/Module.Seo.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,13 @@
+@if (Error is not null)
+{
+  <p class="mud-typography mud-typography-body2 seo-alert seo-error" role="alert">@Error</p>
+}
+@foreach (var note in Notes)
+{
+  <p class="mud-typography mud-typography-body2 seo-alert" role="status">@note</p>
+}
+
+@code {
+  [Parameter] public string? Error { get; set; }
+  [Parameter] public IReadOnlyList<string> Notes { get; set; } = [];
+}

@@ -1,0 +1,242 @@
+@page "/seo/profile"
+@inherits SeoPageBase
+
+@*
+  The publication profile, per language: the publication's name and logo, its profiles elsewhere (sameAs), the primary
+  host, the trust pages, the X handle and the Google News name. Part of the SEO policy: saving it writes a new policy
+  version (PUT /api/seo/policy, needs seo.policy) with the rules unchanged.
+*@
+
+<PageHeader Title="@L["Publication profile"]" />
+
+<div class="mud-container seo-page">
+  <header class="seo-header">
+    <p class="mud-typography mud-typography-body1 seo-muted">
+      @L["How search engines and social networks name the publication, in each language: written on every page as its publisher, and on the home page as the site."]
+    </p>
+  </header>
+
+  <PageNotices Error="@Error" />
+
+  @if (_policy is not null)
+  {
+    <section class="mud-paper mud-elevation-1 seo-card">
+      <div class="seo-tabs" role="tablist" aria-label="@L["Languages"]">
+        @foreach (var language in _forms.Keys)
+        {
+          <button type="button" role="tab" aria-selected="@(language == _language)" class="seo-tab @(language == _language ? "seo-tab-active" : "")"
+                  @onclick="() => _language = language">
+            @Texts.LanguageName(language)
+            @if (_forms[language].IsEmpty)
+            {
+              <span class="seo-muted">(@L["empty"])</span>
+            }
+          </button>
+        }
+        @if (CanEdit)
+        {
+          <span class="seo-add-language">
+            <span class="mud-input-wrapper mud-input-wrapper--dense">
+              <input class="mud-input-slot" dir="ltr" maxlength="20" list="seo-profile-languages" placeholder="@L["Language code"]"
+                     aria-label="@L["Language code"]" @bind="_newLanguage" />
+            </span>
+            <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="AddLanguage">@L["Add a language"]</button>
+          </span>
+        }
+      </div>
+      <datalist id="seo-profile-languages">
+        @foreach (var language in Texts.KnownLanguages.Keys.Where(k => !_forms.ContainsKey(k)))
+        {
+          <option value="@language">@Texts.LanguageName(language)</option>
+        }
+      </datalist>
+
+      @if (_language is not null && _forms.TryGetValue(_language, out var form))
+      {
+        var dir = _language == "ar" ? "rtl" : "ltr";
+        <div class="seo-grid" role="tabpanel">
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="seo-p-name">@L["Name"]</label>
+            <div class="mud-input-wrapper"><input id="seo-p-name" class="mud-input-slot" dir="@dir" maxlength="200" @bind="form.Name" disabled="@(!CanEdit)" /></div>
+            <div class="mud-input-helper-text">@L["The publication's name; Google shows it as the site name."]</div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="seo-p-alt">@L["Alternate name"]</label>
+            <div class="mud-input-wrapper"><input id="seo-p-alt" class="mud-input-slot" dir="@dir" maxlength="200" @bind="form.AlternateName" disabled="@(!CanEdit)" /></div>
+            <div class="mud-input-helper-text">@L["Another name it is known by: an acronym, or the name in another script."]</div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="seo-p-news">@L["Google News name"]</label>
+            <div class="mud-input-wrapper"><input id="seo-p-news" class="mud-input-slot" dir="@dir" maxlength="200" @bind="form.GoogleNewsName" disabled="@(!CanEdit)" /></div>
+            <div class="mud-input-helper-text">@L["The name in the Google News sitemap, when it differs from the name."]</div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="seo-p-host">@L["Primary host"]</label>
+            <div class="mud-input-wrapper"><input id="seo-p-host" class="mud-input-slot" dir="ltr" placeholder="www.example.com" @bind="form.PrimaryHost" disabled="@(!CanEdit)" /></div>
+            <div class="mud-input-helper-text">@L["The host canonical addresses, sitemaps and hreflang use in this language, without https://."]</div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="seo-p-x">@L["X handle"]</label>
+            <div class="mud-input-wrapper"><input id="seo-p-x" class="mud-input-slot" dir="ltr" placeholder="@@publication" maxlength="16" @bind="form.XHandle" disabled="@(!CanEdit)" /></div>
+            <div class="mud-input-helper-text">@L["Written as twitter:site on every page."]</div>
+          </div>
+        </div>
+
+        <h3 class="mud-typography mud-typography-subtitle1">@L["Logos"]</h3>
+        <div class="seo-grid">
+          @foreach (var (image, title, help) in Images(form))
+          {
+            <div class="seo-logo">
+              <span class="mud-input-label">@title</span>
+              @if (!string.IsNullOrEmpty(image.Url))
+              {
+                <img class="seo-logo-preview" src="@image.Url" alt="@title" />
+              }
+              <div class="mud-input-wrapper mud-input-wrapper--dense">
+                <input class="mud-input-slot" dir="ltr" placeholder="https://…" aria-label="@title" @bind="image.Url" disabled="@(!CanEdit)" />
+              </div>
+              <div class="mud-input-helper-text">@help</div>
+              @if (CanEdit)
+              {
+                <div class="seo-row-actions">
+                  <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => PickAsync(image)" disabled="@Busy">@L["Choose from files"]</button>
+                  @if (!string.IsNullOrEmpty(image.Url))
+                  {
+                    <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="image.Clear">@L["Remove"]</button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <h3 class="mud-typography mud-typography-subtitle1">@L["Profiles elsewhere"]</h3>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-p-sameas">@L["One address per line"]</label>
+          <div class="mud-input-wrapper">
+            <textarea id="seo-p-sameas" class="mud-input-slot seo-lines" dir="ltr" rows="4" @bind="form.SameAs" disabled="@(!CanEdit)"
+                      placeholder="@SameAsExample"></textarea>
+          </div>
+          <div class="mud-input-helper-text">@L["The publication's own accounts and entries (sameAs): social networks, Wikipedia, Wikidata."]</div>
+        </div>
+
+        <h3 class="mud-typography mud-typography-subtitle1">@L["Trust pages"]</h3>
+        <p class="mud-typography mud-typography-body2 seo-muted">@L["Links to the pages the newsroom writes about how it works: a full address, or a path on the site (/about/ethics)."]</p>
+        <div class="seo-grid">
+          @foreach (var key in ProfileForm.TrustPageKeys)
+          {
+            var id = $"seo-p-trust-{key}";
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@id">@L[Texts.TrustPages[key]]</label>
+              <div class="mud-input-wrapper mud-input-wrapper--dense">
+                <input id="@id" class="mud-input-slot" dir="ltr" value="@form.TrustPages[key]" disabled="@(!CanEdit)"
+                       @onchange="e => form.TrustPages[key] = e.Value?.ToString()" />
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    @if (CanEdit)
+    {
+      <section class="mud-paper mud-elevation-1 seo-card">
+        <div class="seo-actions">
+          <div class="mud-input-control seo-grow">
+            <label class="mud-input-label" for="seo-p-comment">@L["What changed (optional)"]</label>
+            <div class="mud-input-wrapper mud-input-wrapper--dense"><input id="seo-p-comment" class="mud-input-slot" maxlength="500" @bind="_comment" /></div>
+          </div>
+          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync" disabled="@Busy">@L["Save the profile"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Discard changes"]</button>
+        </div>
+        <p class="mud-typography mud-typography-body2 seo-muted">
+          @(_policy.IsStarter ? L["Saving also saves the starter rules as the policy's first version."] : string.Format(L["Saving makes version {0} of the policy; the rules stay as they are."], _policy.Version + 1))
+        </p>
+      </section>
+    }
+    else
+    {
+      <p class="mud-typography mud-typography-body2 seo-muted">@L["You can read the profile; changing it needs the permission seo.policy."]</p>
+    }
+  }
+  else if (Busy)
+  {
+    <p class="mud-typography mud-typography-body2 seo-muted">@L["Loading…"]</p>
+  }
+</div>
+
+@code {
+  private const string SameAsExample = "https://x.com/publication\nhttps://www.wikidata.org/wiki/Q…";
+
+  private PolicyDto? _policy;
+  private readonly Dictionary<string, ProfileForm> _forms = new(StringComparer.Ordinal);
+  private string? _language;
+  private string? _newLanguage;
+  private string? _comment;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    await RunAsync(async () =>
+    {
+      _policy = await Api.GetPolicyAsync();
+      _forms.Clear();
+      foreach (var (language, profile) in _policy.Profiles.OrderBy(p => p.Key, StringComparer.Ordinal))
+        _forms[language] = ProfileForm.From(profile);
+      // A tenant without a profile starts with Arabic and English, the platform's two languages.
+      if (_forms.Count == 0)
+        foreach (var language in new[] { "ar", "en" }) _forms[language] = new ProfileForm();
+      _language = _language is not null && _forms.ContainsKey(_language) ? _language : _forms.Keys.First();
+      _comment = null;
+    });
+  }
+
+  private IEnumerable<(ImageForm Image, string Title, string Help)> Images(ProfileForm form)
+  {
+    yield return (form.Logo, L["Logo"], L["At least 112 pixels wide and high; a square or wide image with a public address."]);
+    yield return (form.AmpLogo, L["AMP logo"], L["600×60 pixels, for AMP pages; only when the organisation uses AMP."]);
+  }
+
+  private void AddLanguage()
+  {
+    var code = _newLanguage?.Trim().ToLowerInvariant().Replace('_', '-');
+    if (string.IsNullOrEmpty(code)) return;
+    _forms.TryAdd(code, new ProfileForm());
+    _language = code;
+    _newLanguage = null;
+  }
+
+  private async Task PickAsync(ImageForm image)
+  {
+    try
+    {
+      var picked = await Dialogs.PickAsync(PickerCapabilities.Asset, new PickerParameters(Accept: "image/*", PublicOnly: true));
+      if (picked?.Items.FirstOrDefault() is { } item)
+      {
+        image.AssetId = item.Id;
+        image.Url = item.Url ?? image.Url;
+        if (item.Url is null) await MudTail.ToastAsync(L["That file has no public address; pick a public image."], "warning");
+      }
+    }
+    catch (ModuleDialogException)
+    {
+      await MudTail.ToastAsync(L["No files module is available to choose from; type the logo's address instead."], "warning");
+    }
+  }
+
+  private async Task SaveAsync()
+  {
+    if (_policy is null) return;
+    var policy = _policy;
+    var profiles = _forms.Where(f => !f.Value.IsEmpty).ToDictionary(f => f.Key, f => f.Value.ToProfile());
+    await RunAsync(async () =>
+    {
+      var saved = await Api.SavePolicyAsync(new PolicySave { BasedOn = policy.Version, Rules = policy.Rules, Profiles = profiles, Comment = string.IsNullOrWhiteSpace(_comment) ? null : _comment.Trim() });
+      await MudTail.ToastAsync(string.Format(L["Saved as version {0}."], saved.Version), "success");
+    }, then: LoadAsync);
+  }
+}

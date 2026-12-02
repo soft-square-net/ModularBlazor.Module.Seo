@@ -1,0 +1,744 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "SEO",
+    "description": "SEO for the newsroom: the tenant's SEO policy (rules that warn or block publishing, per post kind and language) and its publication profile.",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/seo/policy": {
+      "get": {
+        "tags": [
+          "Policy"
+        ],
+        "summary": "The tenant's current SEO policy: its rules, their levels and limits, and the publication profile.",
+        "operationId": "Seo_GetPolicy",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Policy"
+        ],
+        "summary": "Save the SEO policy as its next version.",
+        "operationId": "Seo_SavePolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicySave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/policy/starter": {
+      "get": {
+        "tags": [
+          "Policy"
+        ],
+        "summary": "The starter SEO policy, as it is today.",
+        "operationId": "Seo_GetStarterPolicy",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/policy/resolve": {
+      "get": {
+        "tags": [
+          "Policy"
+        ],
+        "summary": "The current policy's rules for one post kind and language.",
+        "operationId": "Seo_ResolvePolicy",
+        "parameters": [
+          {
+            "name": "postKind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedPolicyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/policy/versions": {
+      "get": {
+        "tags": [
+          "Policy"
+        ],
+        "summary": "The policy's saved versions, newest first.",
+        "operationId": "Seo_ListPolicyVersions",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyVersionPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/policy/versions/{version}": {
+      "get": {
+        "tags": [
+          "Policy"
+        ],
+        "summary": "One saved version of the policy.",
+        "operationId": "Seo_GetPolicyVersion",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/rules": {
+      "get": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "The rules that exist (built-in and added by other modules).",
+        "operationId": "Seo_ListRules",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RuleDefinition"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "LimitDefinition": {
+        "required": [
+          "key",
+          "title",
+          "unit",
+          "starter"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "starter": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PolicyDto": {
+        "required": [
+          "version",
+          "isStarter",
+          "savedBy",
+          "savedAt",
+          "comment",
+          "rules",
+          "profiles",
+          "newRules",
+          "unavailableRules"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isStarter": {
+            "type": "boolean"
+          },
+          "savedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "savedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleSetting"
+            }
+          },
+          "profiles": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PublicationProfile"
+            }
+          },
+          "newRules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unavailableRules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PolicySave": {
+        "required": [
+          "basedOn",
+          "rules",
+          "profiles",
+          "comment"
+        ],
+        "type": "object",
+        "properties": {
+          "basedOn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleSetting"
+            }
+          },
+          "profiles": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PublicationProfile"
+            }
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PolicyVersionPage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicyVersionSummary"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PolicyVersionSummary": {
+        "required": [
+          "version",
+          "savedBy",
+          "savedAt",
+          "comment"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "savedBy": {
+            "type": "string"
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProfileImage": {
+        "required": [
+          "assetId",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "PublicationProfile": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "alternateName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProfileImage"
+              }
+            ]
+          },
+          "ampLogo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProfileImage"
+              }
+            ]
+          },
+          "sameAs": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "primaryHost": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "trustPages": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "xHandle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "googleNewsName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ResolvedPolicyDto": {
+        "required": [
+          "version",
+          "postKind",
+          "language",
+          "rules",
+          "profile"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "postKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResolvedRule"
+            }
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PublicationProfile"
+              }
+            ]
+          }
+        }
+      },
+      "ResolvedRule": {
+        "required": [
+          "rule",
+          "level",
+          "limits",
+          "available",
+          "fromPolicy"
+        ],
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/SeoLevel"
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "fromPolicy": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RuleDefinition": {
+        "required": [
+          "key",
+          "group",
+          "title",
+          "description",
+          "starterLevel",
+          "limits",
+          "reads"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "starterLevel": {
+            "$ref": "#/components/schemas/SeoLevel"
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LimitDefinition"
+            }
+          },
+          "reads": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RuleOverride": {
+        "type": "object",
+        "properties": {
+          "postKind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "level": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SeoLevel"
+              }
+            ]
+          },
+          "limits": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "RuleSetting": {
+        "required": [
+          "rule",
+          "level"
+        ],
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/SeoLevel"
+          },
+          "limits": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "overrides": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RuleOverride"
+            }
+          }
+        }
+      },
+      "SeoLevel": {
+        "enum": [
+          "off",
+          "warning",
+          "blocks"
+        ],
+        "type": "string"
+      }
+    },
+    "securitySchemes": {
+      "OAuth2": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "http://localhost:5090/connect/authorize",
+            "tokenUrl": "http://localhost:5090/connect/token",
+            "scopes": {
+              "openid": "User identity",
+              "profile": "User profile",
+              "email": "User email",
+              "api": "Access to Modular WebApi",
+              "offline_access": "Refresh token"
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "OAuth2": [
+        "openid",
+        "profile",
+        "email",
+        "api"
+      ]
+    }
+  ],
+  "tags": [
+    {
+      "name": "Policy"
+    },
+    {
+      "name": "Rules"
+    }
+  ]
+}

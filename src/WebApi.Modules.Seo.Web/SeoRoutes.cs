@@ -1,0 +1,28 @@
+using Carter;
+using Policy = soft.square.net.WebApi.Modules.Seo.Web.Policy;
+using Rules = soft.square.net.WebApi.Modules.Seo.Web.Rules;
+
+namespace soft.square.net.WebApi.Modules.Seo.Web;
+
+/// <summary>
+/// The module's route table, and its only Carter module (the runtime maps the Carter modules of the entry assembly,
+/// under <c>/api/seo</c>). Every endpoint is listed here once, in the order of the OpenAPI document. A new endpoint:
+/// add its file under the resource folder, then one line here.
+/// </summary>
+public sealed class SeoRoutes : ICarterModule
+{
+    public void AddRoutes(IEndpointRouteBuilder app)
+    {
+        // Problem details for domain rules and lost races, on the module's own groups (module code, unloads with it).
+        var policy = app.MapGroup("/policy").WithTags("Policy").AddEndpointFilter<SeoProblemsFilter>();
+        Policy.Get.Map(policy);
+        Policy.Save.Map(policy);
+        Policy.Starter.Map(policy);
+        Policy.Resolve.Map(policy);
+        Policy.ListVersions.Map(policy);
+        Policy.GetVersion.Map(policy);
+
+        var rules = app.MapGroup("/rules").WithTags("Rules").AddEndpointFilter<SeoProblemsFilter>();
+        Rules.List.Map(rules);
+    }
+}
