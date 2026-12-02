@@ -10,12 +10,17 @@ namespace soft.square.net.Module.Seo.Panel;
 /// The panel's keyword suggestions (wave 7b; design.md, "Where the editor sees them"): the merged list for the language
 /// shown, grouped by the value they fit, each with its reasons, "Add" (the concept goes into that Keyword value, saved
 /// at once like the panel's other changes) and "Dismiss" (not suggested again on this post). Loaded after each check.
+/// "Suggest with AI" asks every source, the costly ones too (Module.Ai's, on request only); it shows only when Module.Ai
+/// says it can serve the caller now (<c>GET /api/ai/keywords/availability</c>: installed, <c>ai.use</c>, the tenant's
+/// keyword suggestions on, a model configured) and the caller may change the post.
 /// </summary>
 public partial class SeoPanel
 {
     private PostSuggestionsDto? _suggestions;
     private string? _suggestionsError;
     private bool _suggestionsBusy;
+    private bool? _aiAvailable;
+    private bool _asking;
 
     /// <summary>The suggestions grouped by the Keyword value they go in (null key: the kind has none), in the kind's order.</summary>
     private IEnumerable<IGrouping<string?, SuggestionDto>> SuggestionGroups()
@@ -43,11 +48,15 @@ public partial class SeoPanel
 
     private static string ScoreText(double score) => Math.Round(score * 100).ToString(CultureInfo.InvariantCulture) + "%";
 
+    /// <summary>"Suggest with AI" can be asked here now.</summary>
+    private bool CanAskAi => _aiAvailable == true && CanDismiss && !_asking && _view is not null;
+
     private async Task LoadSuggestionsAsync()
     {
         var id = PostIdTrimmed;
         if (id is null || _view is null) { _suggestions = null; return; }
         _suggestionsError = null;
+        _aiAvailable ??= await AiAvailableAsync();
         try
         {
             _suggestions = await Api.GetSuggestionsAsync(id, _view.Culture);
@@ -68,6 +77,56 @@ public partial class SeoPanel
             };
         }
         StateHasChanged();
+    }
+
+    /// <summary>Whether Module.Ai can suggest for the caller now; no (not installed, refused, unreachable) hides the button.</summary>
+    private async Task<bool> AiAvailableAsync()
+    {
+        try
+        {
+            using var response = await ContentHttp.GetAsync("api/ai/keywords/availability");
+            if (!response.IsSuccessStatusCode) return false;
+            using var answer = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return answer.RootElement.ValueKind == JsonValueKind.Object
+                   && answer.RootElement.TryGetProperty("available", out var available) && available.ValueKind == JsonValueKind.True;
+        }
+        catch (AccessTokenNotAvailableException)
+        {
+            return false;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>"Suggest with AI": every source answers, the costly ones too; the list shows their merged answer.</summary>
+    private async Task AskAiAsync()
+    {
+        var id = PostIdTrimmed;
+        if (id is null || _view is null || !CanAskAi) return;
+        _asking = true;
+        _suggestionsError = null;
+        StateHasChanged();
+        try
+        {
+            _suggestions = await Api.AskSuggestionsAsync(id, _view.Culture);
+            if (_suggestions.Sources.FirstOrDefault(x => x.Key == "ai") is { Answered: false } ai)
+                await MudTail.ToastAsync(ai.Problem is { Length: > 0 } problem ? problem : L["The AI did not answer; try again later."], "warning");
+        }
+        catch (AccessTokenNotAvailableException ex)
+        {
+            ex.Redirect();
+        }
+        catch (Exception ex) when (ex is SeoApiException or HttpRequestException or JsonException)
+        {
+            await MudTail.ToastAsync(ex is SeoApiException { StatusCode: 403 } ? L["You may not change this post now."] : Describe(ex), "error");
+        }
+        finally
+        {
+            _asking = false;
+            StateHasChanged();
+        }
     }
 
     private async Task AddSuggestionAsync(SuggestionDto suggestion)

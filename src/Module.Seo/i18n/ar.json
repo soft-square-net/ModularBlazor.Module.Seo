@@ -289,5 +289,8 @@
   "Save your changes first to add a suggestion here.": "احفظ تغييراتك أولًا لتضيف اقتراحًا من هنا.",
   "Keywords are the same in every language: add them in {0}.": "الكلمات المفتاحية واحدة في كل اللغات: أضفها في {0}.",
   "Not answering: {0}": "لا يجيب: {0}",
+  "Suggest with AI": "اقترح بالذكاء الاصطناعي",
+  "Asking the AI…": "جارٍ سؤال الذكاء الاصطناعي…",
+  "The AI did not answer; try again later.": "لم يُجب الذكاء الاصطناعي؛ حاول لاحقاً.",
   "{0} is added to the post.": "أُضيف {0} إلى المنشور."
 }
