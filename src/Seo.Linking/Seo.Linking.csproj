@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Seo.Linking: keyword links in a post's rendered body (design.md, "Keyword links"; docs/linking.md).
+    A plain library and its own package, not a module layer: Content's render, the ContentDesigner studio, Module.Seo's
+    check, Site and the Readers service call it with the rendered body, so every page links the same way. It has no
+    dependencies beyond the BCL (its own small HTML scanner keeps every byte it does not link), so any of them can
+    reference it without taking AngleSharp or the platform.
+  -->
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>$(AssemblyName)</PackageId>
+    <Version Condition="'$(Version)' == ''">1.0.0-preview.1</Version>
+    <Authors>soft-square-net</Authors>
+    <Description>Keyword links in rendered post bodies: whole-word matches of a post's concepts (English and Arabic), the first occurrence of each, outside headings, links, quotations, captions and code.</Description>
+    <PackageTags>seo;keyword-links;arabic</PackageTags>
+    <RepositoryUrl>https://github.com/soft-square-net/ModularBlazor.Module.Seo</RepositoryUrl>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="$(SoftSquarePrefix).Seo.Linking.Tests" />
+  </ItemGroup>
+
+</Project>

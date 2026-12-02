@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Seo.Linking on English and Arabic bodies: the matches, the skip zones, the limits, the exceptions, and HTML that
+       stays as it was apart from the links. AngleSharp parses the results to check them (test only: the library has no
+       dependencies). -->
+
+  <ItemGroup>
+    <PackageReference Include="AngleSharp" Version="$(AngleSharpVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Seo.Linking\Seo.Linking.csproj" />
+  </ItemGroup>
+
+</Project>
