@@ -37,13 +37,3 @@ jobs:
         with:
           name: build-output
           path: src/*/bin/Release/net10.0/
-
-      # Seo.Linking is a package of its own (Content, ContentDesigner, Site and Readers reference it). Packed here and
-      # kept as an artifact; publishing it to the feed is a release step.
-      - name: Pack Seo.Linking
-        run: dotnet pack src/Seo.Linking/Seo.Linking.csproj -c Release --no-build -o out/packages
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: packages
-          path: out/packages/*.nupkg
