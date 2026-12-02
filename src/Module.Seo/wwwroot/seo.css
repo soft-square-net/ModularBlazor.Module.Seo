@@ -107,3 +107,68 @@
     border-radius: var(--mud-default-borderradius, 4px);
     background: var(--mud-palette-surface);
 }
+
+/* The SEO panel (Panel/SeoPanel.razor): one column, narrow enough for a studio dock. */
+.seo-panel { display: grid; gap: 8px; padding-block: 8px; padding-inline: 8px; min-width: 0; }
+.seo-panel-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.seo-panel-bar .seo-chip { margin-inline-start: 0; }
+.seo-chip-blocks { border-color: var(--mud-palette-error); color: var(--mud-palette-error); }
+.seo-chip-ok { border-color: var(--mud-palette-success); }
+.seo-panel-section { border-block-start: 1px solid var(--mud-palette-lines-default); padding-block: 6px; }
+.seo-panel-section > summary { cursor: pointer; padding-block: 4px; }
+.seo-panel-section .mud-input-control { margin-block: 8px; }
+.seo-panel-text { resize: vertical; font: inherit; }
+.seo-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 8px; border-block-start: 1px solid var(--mud-palette-lines-default); }
+.seo-counter { margin-inline-start: 6px; white-space: nowrap; }
+.seo-check { display: flex; gap: 8px; align-items: center; margin-block: 8px; }
+
+.seo-findings { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.seo-finding { padding-block: 6px; padding-inline: 10px 6px; background: var(--mud-palette-background-grey); border-radius: var(--mud-default-borderradius, 4px); }
+.seo-finding-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; justify-content: space-between; }
+.seo-finding-level { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+.seo-finding.seo-level-blocks .seo-finding-level { color: var(--mud-palette-error); }
+.seo-finding.seo-level-warning .seo-finding-level { color: var(--mud-palette-warning); }
+.seo-goto { margin-block-start: 2px; margin-inline-start: -8px; }
+.seo-field-finding { padding-inline-start: 6px; margin-block-start: 2px; }
+.seo-field-blocks .mud-input-wrapper { outline: 1px solid var(--mud-palette-error); }
+.seo-field-warning .mud-input-wrapper { outline: 1px solid var(--mud-palette-warning); }
+
+/* The search-result preview: Arial, as the result is measured (20 px titles, 13 px descriptions, at most two lines). */
+.seo-serp {
+    padding: 12px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius, 8px);
+    background: var(--mud-palette-surface);
+    font-family: Arial, sans-serif;
+    overflow-wrap: anywhere;
+}
+.seo-serp-site { font-size: 14px; color: var(--mud-palette-text-primary); }
+.seo-serp-url { font-size: 12px; color: var(--mud-palette-text-secondary); text-align: start; }
+.seo-serp-title { font-size: 20px; line-height: 1.3; color: var(--mud-palette-primary); margin-block: 4px 2px; }
+.seo-serp-description {
+    font-size: 13px;
+    line-height: 1.58;
+    color: var(--mud-palette-text-secondary);
+}
+
+.seo-meter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; margin-block-start: 6px; font-size: 0.8125rem; }
+.seo-meter meter { grid-column: 1 / -1; inline-size: 100%; block-size: 6px; }
+.seo-meter-text { color: var(--mud-palette-text-secondary); }
+.seo-meter.is-near .seo-meter-text { color: var(--mud-palette-warning); }
+.seo-meter.is-over .seo-meter-text { color: var(--mud-palette-error); }
+
+/* The social card preview: a 1.91:1 image over the host, title and description. */
+.seo-card-preview {
+    margin-block: 8px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius, 8px);
+    overflow: hidden;
+    background: var(--mud-palette-surface);
+}
+.seo-card-image { display: block; inline-size: 100%; aspect-ratio: 1.91 / 1; object-fit: cover; background: var(--mud-palette-background-grey); }
+.seo-card-noimage { display: grid; place-items: center; color: var(--mud-palette-text-secondary); font-size: 0.8125rem; }
+.seo-card-text { display: grid; gap: 2px; padding-block: 8px; padding-inline: 10px; overflow-wrap: anywhere; }
+.seo-card-host { font-size: 0.75rem; text-transform: uppercase; color: var(--mud-palette-text-secondary); text-align: start; }
+.seo-card-title { font-weight: 600; color: var(--mud-palette-text-primary); }
+.seo-card-description { font-size: 0.8125rem; color: var(--mud-palette-text-secondary); }
+.seo-image-field { display: grid; gap: 4px; margin-block: 8px; }

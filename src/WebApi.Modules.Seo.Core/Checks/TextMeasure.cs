@@ -1,6 +1,12 @@
 using System.Globalization;
 
+// The SEO panel (Module.Seo, the client module) compiles this file too, so the panel's previews measure exactly as the
+// rules do; there it is in the client's namespace.
+#if SEO_CLIENT
+namespace soft.square.net.Module.Seo.Measuring;
+#else
 namespace soft.square.net.WebApi.Modules.Seo.Core.Checks;
+#endif
 
 /// <summary>
 /// Measures text the way a search result shows it (page-rules.md, "Title" and "Description"): in pixels at Google's
