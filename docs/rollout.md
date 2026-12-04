@@ -1,7 +1,7 @@
 # Rollout (plan)
 
-Status: **phase 1 built and merged; phase 2 proposed**, part of the Module.Seo design ([design.md](design.md)). How
-the SEO design and the displays design (DynamicFields `docs/displays.md`) get built: phases 1 and 2 in detail, the rest
+Status: **phases 1 and 2 built and merged; phase 3 proposed**, part of the Module.Seo design ([design.md](design.md)). How
+the SEO design and the displays design (DynamicFields `docs/displays.md`) get built: phases 1 to 3 in detail, the rest
 as an outline to detail later.
 
 ## Contents
@@ -11,7 +11,8 @@ as an outline to detail later.
 3. [Phase 1 in waves](#phase-1-in-waves)
 4. [Done means](#done-means)
 5. [Phase 2: the body, links and suggestions](#phase-2-the-body-links-and-suggestions)
-6. [After phase 2](#after-phase-2)
+6. [Phase 3: the site](#phase-3-the-site)
+7. [After phase 3](#after-phase-3)
 
 ## Decisions
 
@@ -21,7 +22,7 @@ as an outline to detail later.
   the editor types.
 - **The design PRs are merged before building starts**: Module.Seo `docs/design` (#1) and DynamicFields
   `docs/displays` (#20). Build sessions start from `main`.
-- **Each phase is planned in detail when the one before it is merged.** Phases 1 and 2 are detailed here; phases 3–7
+- **Each phase is planned in detail when the one before it is merged.** Phases 1 to 3 are detailed here; phases 4–7
   are an outline.
 
 ## How each wave runs
@@ -152,14 +153,73 @@ Built beside phase 2, in its own PR: **per-kind address patterns** in Content. N
 - The SEO panel and the pickers suggest concepts with reasons; AI suggests on request.
 - A design change in the studio shows in the checks before it's published.
 
-## After phase 2
+## Phase 3: the site
 
-Planned in detail when phase 2 is merged. Order and what each needs:
+Phase 3 builds the public site as search engines and readers see it beyond one post ([site-and-crawl.md](site-and-crawl.md)):
+every language in its own subfolder, home, section and tag pages, sitemaps, robots and AI crawlers, feeds, redirects
+and the primary host, and AMP as a per-tenant option.
+
+### Decisions for phase 3
+
+- **Every language gets a subfolder**: `/{language}/{prefix}/{slug}`, and news at
+  `/{language}/news/{year}/{month}/{day}/{publicId}`. Today's addresses and `?lang=` answer **301** to the new ones;
+  Content's address history keeps them.
+- **Module.Seo builds the crawl files, Site forwards them**: sitemaps, `robots.txt`, `/.well-known/tdmrep.json`,
+  `llms.txt` and feeds. Module.Seo answers them at `GET /api/seo/site/{**path}` (anonymous, the tenant from the host
+  name), and Site forwards those paths to it. Tenants without Module.Seo keep Site's plain sitemap and `robots.txt`.
+- **Site pages use a Site template and list displays.** Site lays out the home, section and tag pages (heading, the
+  list, pagination, breadcrumbs); each post in a list is rendered with its kind's list display (`card`, `teaser`,
+  `list-item`). Pages designed in the studio come later.
+- **Author pages wait for phase 5**, with public author profiles and guest authors in Organization. Until then
+  bylines stay as they are, and sitemaps and feeds have no author parts.
+- **Already shipped**: the gateway's `X-Robots-Tag` on non-site hosts (Platform #114) and the indexable flag
+  (`IEnvironmentIndexing`). Phase 3 makes Site act on the flag.
+- **Not in phase 3**: regional editions and the GeoIP banner, Web Stories (phase 5), CDN cache tags and purges
+  (phase 4).
+
+### Wave 9: addresses, lists and settings
+
+| Session | Repo | Builds | Needs |
+| --- | --- | --- | --- |
+| 9a | Content | **Language subfolders** for every language and kind (news dated by the first publish); old addresses and `?lang=` resolve as moved (301) through the address history; resolving reads the language from the path. **Public lists**: published posts by language, section term and concept, newest first, paged (`?page=`), each item with what a list, a sitemap and a feed need (title, summary, lead image, dates, its address per language, `noindex`, canonical elsewhere), and with its HTML in a list display when asked (`?display=card`, falling back to the starter layout). The term's or concept's name, slug and description in the language. | — |
+| 9b | DynamicFields | **Starter list displays** `card`, `teaser` and `list-item` for every starter post kind: the title as a heading at the level the list gives, the lead image in a ratio crop with `srcset`, the summary and date. **Lists in `DynamicFields.Rendering`**: many posts with one display key, the heading level from the caller; JSON-LD for `CollectionPage`, `ItemList` and `BreadcrumbList`. Golden files for the list displays. | — |
+| 9c | Module.Seo | **Site settings in the policy**: the crawler list by group (search, AI answers, AI training, with their defaults) and overrides per crawler, paths kept out, extra lines; the thin-tag threshold; the **tag prefix** (keyword links now point to tag pages); `llms.txt` on or off. In the **publication profile**: AMP on or off, the **primary host** and a host per language. **Manual redirects** (from, to, 301, 302 or 410) with their screen. **Public answers** at `/api/seo/site/…`: `robots.txt` by crawler group, `tdmrep.json`; and for Site: the redirects, the hosts, the AMP setting and the head values (title, description, `noindex`) of the home, section and tag pages. All of them follow the indexable flag. | — |
+
+### Wave 10: the site, sitemaps and feeds
+
+| Session | Repo | Builds | Needs |
+| --- | --- | --- | --- |
+| 10a | Content | **The AMP setting from Module.Seo's publication profile**: the stop-gap in `RenderOptions` goes; without Module.Seo, today's setting stays. | 9c |
+| 10b | Module.Seo | **Sitemaps** at `/api/seo/site/…`: `sitemap.xml`, an index of parts by month (split above 50,000 addresses) with `lastmod`, `hreflang` and `x-default`, `image:image`; `sitemap-news.xml` (the last 48 hours, at most 1,000); sections and tags (not thin ones) in their own part; left out: `noindex` posts, posts with a canonical elsewhere, left-out prefixes, untranslated languages. **Feeds**: RSS 2.0 and Atom for the home page, each section and each tag, per language. **`llms.txt`** when on. All from Content's public lists. | 9a, 9c |
+| 10c | Site | **Language subfolders**: `/` goes to the default language's home (by the tenant's default, never by IP). **Home, section and tag pages** (`/{language}/`, `/{language}/{term-slug}`, `/{language}/tags/{slug}`) with the Site template and list displays; **pagination** (`?page=2`, each page its own canonical, " – page 2" in the title); **breadcrumbs** on posts and pages, shown and as `BreadcrumbList`; JSON-LD per page (`WebSite` and `NewsMediaOrganization` on the home page, `CollectionPage` and `ItemList`, `about` the concept on tag pages); `<link rel="alternate">` to the feeds. **Forwards** the crawl files to Module.Seo (its plain ones without it). **Redirects and the primary host**: manual redirects, and other site hosts answer 301 to the primary host, from Site's cache. **AMP off**: `/amp/…` answers 301 to the page, no `amphtml`. **Indexable off**: every page `noindex`, `Disallow: /`, a "staging" ribbon. | 9a, 9b, 9c |
+| 10d | DynamicFields | **AMP trees hidden** in the Displays tab when the tenant's AMP is off. | 9c |
+| 10e | ContentDesigner | **The AMP view hidden** in the studio when the tenant's AMP is off. | 9c |
+
+### Wave 11: the whole flow
+
+| Session | Repo | Builds | Needs |
+| --- | --- | --- | --- |
+| 11a | Samples | **The whole flow for phase 3**: posts answer at `/{language}/…` and old addresses at 301; home, section and tag pages in both languages with list displays, pagination and breadcrumbs; sitemaps, news sitemap, robots by crawler group, tdmrep and feeds validated; a manual redirect and the primary host; AMP on and off; the indexable flag off. Golden files for the list displays and site pages. Fixes go back to the owning repo's PR. | 10a–10e |
+
+### Done means (phase 3)
+
+- Every post answers at `/{language}/…`; old addresses and `?lang=` answer 301.
+- Home, section and tag pages list posts with list displays, page through `?page=`, show breadcrumbs and carry their
+  JSON-LD; thin tags are `noindex` and left out of the sitemaps.
+- `sitemap.xml`, `sitemap-news.xml`, `robots.txt` (by crawler group, AI training blocked by default), `tdmrep.json` and
+  the feeds come from Module.Seo; tenants without it keep Site's plain sitemap and `robots.txt`.
+- Manual redirects and the primary host answer 301; keyword links point to tag pages.
+- With AMP off, `/amp/…` answers 301, pages have no `amphtml`, and the editors hide the AMP view and trees.
+- With the indexable flag off, every page is `noindex`, `robots.txt` disallows everything, and the staging ribbon
+  shows.
+
+## After phase 3
+
+Planned in detail when phase 3 is merged. Order and what each needs:
 
 | Step | Builds | Runs beside |
 | --- | --- | --- |
-| **SEO phase 3** | The site: language subfolders, sitemaps, robots and AI crawlers, redirects, primary host, site pages, feeds; AMP optional (the gateway header shipped in Platform #114). | — |
 | **SEO phase 4** | Workflow and health: `content.edit-seo`, SEO tasks, sign-off, 404 and broken-link reports, IndexNow, CDN. | — |
-| **SEO phase 5** | New kinds: live, corrections, sources, authors (Organization), video, recipe, event, fact check; then stories and the studio's story mode. | — |
-| **SEO phase 6** | Search Console and Bing, reports, refresh tasks, topic research. | — |
+| **SEO phase 5** | New kinds: live, corrections, sources, authors (Organization: public profiles, guest authors, author pages), video, recipe, event, fact check; then stories and the studio's story mode. | — |
+| **SEO phase 6** | Search Console and Bing, reports, refresh tasks, topic research; regional editions and the GeoIP banner. | — |
 | **SEO phase 7** | Migration tool; export to the cloud Readers service. | — |
