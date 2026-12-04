@@ -242,7 +242,7 @@ namespace soft.square.net.WebApi.Modules.Seo.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// A crawl file of the site: robots.txt, .well-known/tdmrep.json (sitemaps, feeds and llms.txt later).
+        /// A crawl file of the site: robots.txt, .well-known/tdmrep.json, the sitemaps, the feeds and llms.txt.
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="SeoApiException">A server side error occurred.</exception>
@@ -2433,7 +2433,7 @@ namespace soft.square.net.WebApi.Modules.Seo.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// A crawl file of the site: robots.txt, .well-known/tdmrep.json (sitemaps, feeds and llms.txt later).
+        /// A crawl file of the site: robots.txt, .well-known/tdmrep.json, the sitemaps, the feeds and llms.txt.
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="SeoApiException">A server side error occurred.</exception>
@@ -4041,6 +4041,9 @@ namespace soft.square.net.WebApi.Modules.Seo.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("llmsTxt")]
         public bool? LlmsTxt { get; set; } = false;
+
+        [System.Text.Json.Serialization.JsonPropertyName("sitemapLeaveOut")]
+        public System.Collections.Generic.IReadOnlyList<string>? SitemapLeaveOut { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

@@ -15,4 +15,10 @@
     <!-- The policy's starter keyword link settings are the library's (the published Seo.Linking, through UseCases). -->
   </ItemGroup>
 
+  <!-- The sitemaps' schemas (sitemaps.org 0.9, Google's image and news extensions, and the xhtml:link alternates), for the
+       sitemap tests to validate against. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Site\Schemas\*.xsd" LogicalName="Schemas.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

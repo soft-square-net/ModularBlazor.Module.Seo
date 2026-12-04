@@ -15,20 +15,26 @@ namespace soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
 /// <param name="RobotsLines">Extra lines added at the end of <c>robots.txt</c> as they are.</param>
 /// <param name="ThinTagThreshold">A tag page with fewer posts than this is <c>noindex</c> and left out of the sitemaps
 /// (its link still works); 0: no tag page is thin.</param>
-/// <param name="LlmsTxt">Whether <c>/llms.txt</c> is served (off by default; its content comes with the sitemaps).</param>
+/// <param name="LlmsTxt">Whether <c>/llms.txt</c> is served (off by default): the publication profile, the sections and
+/// recent cornerstones.</param>
+/// <param name="SitemapLeaveOut">Address prefixes left out of the sitemaps (wave 10b), matched after the language
+/// (<c>/opinion</c> leaves out <c>/ar/opinion/…</c> and <c>/en/opinion/…</c>) and as written (<c>/ar/opinion</c>). The
+/// pages stay indexable; the paths kept out (<see cref="Disallow"/>) are left out of the sitemaps too.</param>
 public sealed record SiteSettings(
     IReadOnlyDictionary<string, bool>? Groups = null,
     IReadOnlyDictionary<string, bool>? Crawlers = null,
     IReadOnlyList<string>? Disallow = null,
     IReadOnlyList<string>? RobotsLines = null,
     int ThinTagThreshold = SiteSettings.StarterThinTagThreshold,
-    bool LlmsTxt = false)
+    bool LlmsTxt = false,
+    IReadOnlyList<string>? SitemapLeaveOut = null)
 {
     public const int StarterThinTagThreshold = 3;
     public const int MaxThinTagThreshold = 1000;
     public const int MaxCrawlers = 200;
     public const int MaxDisallow = 100;
     public const int MaxRobotsLines = 100;
+    public const int MaxSitemapLeaveOut = 100;
     public const int PathMaxLength = 200;
     public const int LineMaxLength = 500;
 
@@ -44,6 +50,40 @@ public sealed record SiteSettings(
         Crawlers?.FirstOrDefault(c => string.Equals(c.Key, crawler.UserAgent, StringComparison.OrdinalIgnoreCase)) is { Key: not null } o
             ? o.Value
             : Allows(crawler.Group);
+
+    /// <summary>
+    /// Whether the address <paramref name="path"/> (<c>/ar/opinion/x</c>, decoded) is left out of the sitemaps: a path kept
+    /// out of <c>robots.txt</c> matches it the way crawlers match it (a prefix, with <c>*</c> and a closing <c>$</c>), a
+    /// sitemap prefix left out when the address is that path or below it, as written or after the language segment.
+    /// </summary>
+    public bool LeavesOutOfSitemaps(string path)
+    {
+        foreach (var kept in Disallow ?? [])
+            if (RobotsMatch(path, kept)) return true;
+        if (SitemapLeaveOut is not { Count: > 0 } leaveOut) return false;
+        var slash = path.IndexOf('/', 1);
+        var afterLanguage = slash > 0 ? path[slash..] : null;
+        foreach (var prefix in leaveOut)
+            if (Under(path, prefix) || (afterLanguage is not null && Under(afterLanguage, prefix))) return true;
+        return false;
+    }
+
+    private static bool Under(string path, string prefix)
+    {
+        var p = prefix.TrimEnd('/');
+        return p.Length == 0 || path == p || path.StartsWith(p + "/", StringComparison.Ordinal);
+    }
+
+    /// <summary>robots.txt's path matching: a prefix, where <c>*</c> is any text and a closing <c>$</c> the end.</summary>
+    private static bool RobotsMatch(string path, string pattern)
+    {
+        if (pattern.IndexOfAny(['*', '$']) < 0) return path.StartsWith(pattern, StringComparison.Ordinal);
+        var anchored = pattern.EndsWith('$');
+        var body = anchored ? pattern[..^1] : pattern;
+        var regex = "^" + string.Join(".*", body.Split('*').Select(System.Text.RegularExpressions.Regex.Escape)) + (anchored ? "$" : "");
+        return System.Text.RegularExpressions.Regex.IsMatch(path, regex, System.Text.RegularExpressions.RegexOptions.CultureInvariant,
+            TimeSpan.FromMilliseconds(50));
+    }
 
     /// <summary>Whether AI training is allowed (the training group's choice): <c>tdmrep.json</c> follows it.</summary>
     [JsonIgnore]

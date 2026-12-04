@@ -90,6 +90,18 @@
     </section>
 
     <section class="mud-paper mud-elevation-1 seo-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Sitemaps"]</h2>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="seo-s-leaveout">@L["Left out of the sitemaps"]</label>
+        <div class="mud-input-wrapper">
+          <textarea id="seo-s-leaveout" class="mud-input-slot seo-lines" dir="ltr" rows="3" @bind="_form.SitemapLeaveOut" disabled="@ReadOnly" placeholder="/opinion"></textarea>
+        </div>
+        <div class="mud-input-helper-text">@L["One address prefix per line, in every language (/opinion leaves out /ar/opinion/…). The pages stay indexable; the paths kept out above are left out too."]</div>
+      </div>
+      <p class="mud-typography mud-typography-caption seo-muted">@L["sitemap.xml and sitemap-news.xml are listed in robots.txt. noindex posts, posts with a canonical address elsewhere and thin tags are never listed."]</p>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 seo-card">
       <h2 class="mud-typography mud-typography-h6">@L["Site pages"]</h2>
       <div class="seo-grid">
         <div class="mud-input-control">

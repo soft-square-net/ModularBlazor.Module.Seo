@@ -49,6 +49,18 @@ public interface ILinkGraphStore
     /// </summary>
     Task<int> PostsNamingCountAsync(string conceptId, string language, CancellationToken ct);
 
+    /// <summary>
+    /// The concepts published posts name, the most named first, at most <paramref name="take"/>: the tag pages the
+    /// sitemaps may list (wave 10b; thin ones are left out by <see cref="PostsNamingCountAsync"/>).
+    /// </summary>
+    Task<IReadOnlyList<string>> NamedConceptsAsync(int take, CancellationToken ct);
+
+    /// <summary>
+    /// The sections (primary categories) of published posts, the one with the most posts first, at most
+    /// <paramref name="take"/>: the section pages the sitemaps may list (wave 10b).
+    /// </summary>
+    Task<IReadOnlyList<string>> SectionsAsync(int take, CancellationToken ct);
+
     /// <summary>The ids of published posts in a section (primary category), newest first, at most <paramref name="take"/> (wave 7b).</summary>
     Task<IReadOnlyList<int>> PostsInSectionAsync(string section, int take, CancellationToken ct);
 

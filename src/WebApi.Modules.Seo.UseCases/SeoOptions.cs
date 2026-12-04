@@ -29,4 +29,22 @@ public sealed class SeoOptions
 
     /// <summary>The most manual redirects a tenant may have (Site keeps them all in memory). Default 20000.</summary>
     public int MaxRedirects { get; set; } = 20_000;
+
+    /// <summary>
+    /// The most posts per language the sitemaps list (Content's public lists are read 100 at a time, and kept five
+    /// minutes). Default 100000.
+    /// </summary>
+    public int SitemapMaxPosts { get; set; } = 100_000;
+
+    /// <summary>The most sections the sitemaps and <c>llms.txt</c> look at (each is one call to Content's lists per language). Default 200.</summary>
+    public int SitemapMaxSections { get; set; } = 200;
+
+    /// <summary>The most tags (concepts posts name, the most named first) the sitemaps look at (one call to Content's lists each per language). Default 1000.</summary>
+    public int SitemapMaxTags { get; set; } = 1_000;
+
+    /// <summary>The posts of a feed (RSS and Atom), newest first. Default 30.</summary>
+    public int FeedItems { get; set; } = 30;
+
+    /// <summary>The site's languages when the publication profile names none: the sitemaps and feeds cover these. Default en, ar.</summary>
+    public string[] SiteLanguages { get; set; } = ["en", "ar"];
 }

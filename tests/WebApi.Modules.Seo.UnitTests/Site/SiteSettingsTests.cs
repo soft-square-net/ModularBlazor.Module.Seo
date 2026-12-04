@@ -152,4 +152,38 @@ public class SiteSettingsTests
         starter.Site.ShouldBe(SiteSettings.Starter);
         starter.Publication.ShouldBe(new PublicationSettings(false, null));
     }
+
+    [Theory]
+    [InlineData("/en/opinion/x", true)]     // a prefix left out, after the language
+    [InlineData("/ar/opinion", true)]
+    [InlineData("/opinion/x", true)]        // as written
+    [InlineData("/en/opinions/x", false)]   // a whole segment only
+    [InlineData("/en/news/opinion", false)]
+    [InlineData("/search", true)]           // robots' paths match as crawlers match them: a prefix
+    [InlineData("/searching", true)]
+    [InlineData("/en/search", false)]
+    [InlineData("/en/print/x.pdf", true)]   // robots' * and $
+    [InlineData("/en/print/x.pdfa", false)]
+    public void Addresses_are_left_out_of_the_sitemaps_by_prefix(string path, bool leftOut)
+    {
+        var site = new SiteSettings(Disallow: ["/search", "/*/print/*.pdf$"], SitemapLeaveOut: ["/opinion"]);
+
+        site.LeavesOutOfSitemaps(path).ShouldBe(leftOut);
+        SiteSettings.Starter.LeavesOutOfSitemaps(path).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Sitemap_prefixes_are_stored_as_paths_and_wrong_ones_refused()
+    {
+        var (policy, problems) = Normalize(StarterPolicy.Create() with { Site = new SiteSettings(SitemapLeaveOut: ["opinion/", " /press ", "/opinion", ""]) });
+
+        problems.ShouldBeEmpty();
+        policy.Site!.SitemapLeaveOut.ShouldBe(["/opinion", "/press"]);
+
+        var (_, wrong) = Normalize(StarterPolicy.Create() with { Site = new SiteSettings(SitemapLeaveOut: ["/", "/a b", "/x?y", "/*.pdf", "/a//b"]) });
+        wrong.Count.ShouldBe(5);
+        wrong.ShouldAllBe(p => p.StartsWith("Sitemaps:"));
+        (Normalize(StarterPolicy.Create() with { Site = new SiteSettings(SitemapLeaveOut: [.. Enumerable.Range(0, 101).Select(n => $"/p{n}")]) }))
+            .Problems.ShouldContain(p => p.Contains("at most 100"));
+    }
 }

@@ -69,7 +69,9 @@ public sealed class GetSiteHead : IEndpoint
 
 /// <summary>
 /// GET /site/{**path}: a file of the site Module.Seo builds, as Site forwards it: <c>robots.txt</c>,
-/// <c>.well-known/tdmrep.json</c> (and from wave 10b the sitemaps, the feeds and <c>llms.txt</c>); 404 for any other path.
+/// <c>.well-known/tdmrep.json</c>, the sitemaps (<c>sitemap.xml</c>, its parts, <c>sitemap-news.xml</c>), the feeds
+/// (<c>{language}/…/feed.xml</c>, <c>atom.xml</c>) and <c>llms.txt</c>; 404 for any other path, 503 when Content's lists
+/// cannot be read.
 /// Mapped after the JSON answers, which win over it.
 /// </summary>
 public sealed class GetSiteFile : IEndpoint
@@ -78,8 +80,8 @@ public sealed class GetSiteFile : IEndpoint
         site.MapGet("/{**path}", HandleAsync)
             .AllowAnonymous()
             .WithName("Seo_GetSiteFile")
-            .WithSummary("A crawl file of the site: robots.txt, .well-known/tdmrep.json (sitemaps, feeds and llms.txt later).")
-            .Produces<string>(StatusCodes.Status200OK, "text/plain", "application/json", "application/xml");
+            .WithSummary("A crawl file of the site: robots.txt, .well-known/tdmrep.json, the sitemaps, the feeds and llms.txt.")
+            .Produces<string>(StatusCodes.Status200OK, "text/plain", "application/json", "application/xml", "application/rss+xml", "application/atom+xml");
 
     private static async Task<IResult> HandleAsync(string? path, HttpContext http, ISender sender, CancellationToken ct)
     {

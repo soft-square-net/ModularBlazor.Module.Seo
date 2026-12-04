@@ -31,6 +31,9 @@ public sealed class FakeGateway : HttpMessageHandler
     public HttpStatusCode? ContentAnswers { get; set; }
     public bool ContentDown { get; set; }
 
+    /// <summary>Content's public lists (wave 9a) by path (<c>/api/content/public/lists/en</c>): the first page's JSON as Content writes it.</summary>
+    public Dictionary<string, string> Lists { get; } = [];
+
     public List<(string Method, string Path, string? Authorization, string? Tenant)> Requests { get; } = [];
 
     /// <summary>The bodies of the display resolve requests, as sent.</summary>
@@ -65,6 +68,16 @@ public sealed class FakeGateway : HttpMessageHandler
                 i.GetProperty("field").GetString()!, i.GetProperty("version").GetInt32(),
                 i.TryGetProperty("display", out var d) ? d.GetString() : null, true, [])).ToList();
             return Json(answers, RenderJson.Options);
+        }
+        if (path.StartsWith("/api/content/public/lists/", StringComparison.Ordinal))
+        {
+            if (ContentDown) return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            var list = Uri.UnescapeDataString(request.RequestUri.AbsolutePath);
+            return Lists.TryGetValue(list, out var json) && request.RequestUri.Query.Contains("page=1&", StringComparison.Ordinal)
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") }
+                : Lists.ContainsKey(list)
+                    ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"language":"en","page":2,"pageSize":100,"total":0,"items":[]}""", System.Text.Encoding.UTF8, "application/json") }
+                    : new HttpResponseMessage(HttpStatusCode.NotFound);
         }
         if (path.StartsWith("/api/storage/items/", StringComparison.Ordinal))
         {

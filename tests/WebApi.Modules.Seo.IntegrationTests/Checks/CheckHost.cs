@@ -95,6 +95,15 @@ public sealed class CheckHost : IAsyncDisposable
             new EfRepository<soft.square.net.WebApi.Modules.Seo.Core.Site.Redirect>(sp.GetRequiredService<SeoDbContext>()));
         s.AddScoped<soft.square.net.WebApi.Modules.Seo.UseCases.Site.ISiteFile, soft.square.net.WebApi.Modules.Seo.UseCases.Site.RobotsFile>();
         s.AddScoped<soft.square.net.WebApi.Modules.Seo.UseCases.Site.ISiteFile, soft.square.net.WebApi.Modules.Seo.UseCases.Site.TdmRepFile>();
+        // Wave 10b: the sitemaps, feeds and llms.txt over Content's public lists (the gateway faked).
+        s.AddScoped<soft.square.net.WebApi.Modules.Seo.UseCases.Site.ISiteLists, ContentSiteLists>();
+        s.AddScoped<soft.square.net.WebApi.Modules.Seo.UseCases.Site.SiteCatalog>();
+        s.AddScoped<soft.square.net.WebApi.Modules.Seo.UseCases.Site.SitemapPlan>();
+        s.AddScoped<soft.square.net.WebApi.Modules.Seo.UseCases.Site.ISiteFile, soft.square.net.WebApi.Modules.Seo.UseCases.Site.SitemapIndexFile>();
+        s.AddScoped<soft.square.net.WebApi.Modules.Seo.UseCases.Site.ISiteFile, soft.square.net.WebApi.Modules.Seo.UseCases.Site.NewsSitemapFile>();
+        s.AddScoped<soft.square.net.WebApi.Modules.Seo.UseCases.Site.ISiteFile, soft.square.net.WebApi.Modules.Seo.UseCases.Site.SitemapPartFile>();
+        s.AddScoped<soft.square.net.WebApi.Modules.Seo.UseCases.Site.ISiteFile, soft.square.net.WebApi.Modules.Seo.UseCases.Site.FeedFile>();
+        s.AddScoped<soft.square.net.WebApi.Modules.Seo.UseCases.Site.ISiteFile, soft.square.net.WebApi.Modules.Seo.UseCases.Site.LlmsTxtFile>();
         s.AddMediatorSourceGen();
 
         _app = builder.Build();

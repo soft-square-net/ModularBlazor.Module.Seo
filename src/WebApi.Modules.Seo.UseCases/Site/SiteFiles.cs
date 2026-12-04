@@ -8,8 +8,9 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Site;
 
 /// <summary>
 /// A file of the site that Module.Seo builds and Site forwards (<c>GET /api/seo/site/{**path}</c>): <c>robots.txt</c> and
-/// <c>/.well-known/tdmrep.json</c> (wave 9c); the sitemaps, the feeds and <c>llms.txt</c> come in wave 10b, each as one
-/// more <see cref="ISiteFile"/> registered in the module's services. A path no file serves is 404.
+/// <c>/.well-known/tdmrep.json</c> (wave 9c); the sitemaps, the feeds and <c>llms.txt</c> (wave 10b, <c>SitemapFiles.cs</c>
+/// and <c>FeedFiles.cs</c>), each one more <see cref="ISiteFile"/> registered in the module's services. A path no file
+/// serves is 404; a file that cannot read Content's lists (<see cref="SiteListsUnavailableException"/>) is 503.
 /// </summary>
 public interface ISiteFile
 {
@@ -96,7 +97,15 @@ public sealed class GetSiteFileHandler(IEnumerable<ISiteFile> files, PolicyReade
         var path = (query.Path ?? "").Trim().TrimStart('/');
         var file = files.FirstOrDefault(f => f.Serves(path));
         if (file is null) return Result<SiteFile>.NotFound($"Module.Seo serves no '/{path}'.");
-        var answer = await file.ServeAsync(new SiteRequest(path, await reader.CurrentAsync(ct), indexing.Indexable, tenant.Tenant), ct);
+        SiteFile? answer;
+        try
+        {
+            answer = await file.ServeAsync(new SiteRequest(path, await reader.CurrentAsync(ct), indexing.Indexable, tenant.Tenant), ct);
+        }
+        catch (SiteListsUnavailableException e)
+        {
+            return Result<SiteFile>.Unavailable(e.Message);
+        }
         return answer is null ? Result<SiteFile>.NotFound($"There is no '/{path}' on this site.") : answer;
     }
 }
