@@ -425,6 +425,53 @@ namespace soft.square.net.WebApi.Modules.Seo.Infrastructure.Data.Migrations.Orac
                     b.ToTable("seo_policies", (string)null);
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Seo.Core.Site.Redirect", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("From")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("NVARCHAR2(600)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<string>("To")
+                        .HasMaxLength(2000)
+                        .HasColumnType("NVARCHAR2(2000)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "From")
+                        .IsUnique();
+
+                    b.ToTable("seo_redirects", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Seo.Core.Suggestions.DismissedSuggestion", b =>
                 {
                     b.Property<int>("Id")

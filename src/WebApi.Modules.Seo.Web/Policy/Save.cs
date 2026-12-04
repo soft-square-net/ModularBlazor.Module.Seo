@@ -11,10 +11,11 @@ public sealed class Save : IEndpoint
 {
     /// <summary>
     /// The request body: the whole policy (rules, profiles and keyword link settings), the version it was based on, and
-    /// an optional comment. Without <c>linking</c> the current version's keyword link settings are kept.
+    /// an optional comment. Without <c>linking</c> the current version's keyword link settings are kept; so are its site
+    /// settings without <c>site</c>, and its AMP and primary host without <c>publication</c>.
     /// </summary>
     public sealed record PolicySave(int BasedOn, IReadOnlyList<RuleSetting> Rules, IReadOnlyDictionary<string, PublicationProfile>? Profiles, string? Comment,
-        LinkingSettings? Linking = null);
+        LinkingSettings? Linking = null, SiteSettings? Site = null, PublicationSettings? Publication = null);
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder policy) =>
         policy.MapPut("/", HandleAsync)
@@ -24,5 +25,6 @@ public sealed class Save : IEndpoint
 
     private static async Task<Results<Ok<PolicyDto>, ProblemHttpResult>> HandleAsync(PolicySave save, ISender sender, CancellationToken ct) =>
         (await sender.Send(new SavePolicyCommand(save.BasedOn,
-            new PolicyDocument(save.Rules ?? [], save.Profiles ?? new Dictionary<string, PublicationProfile>(), save.Linking), save.Comment), ct)).ToOkResult();
+            new PolicyDocument(save.Rules ?? [], save.Profiles ?? new Dictionary<string, PublicationProfile>(), save.Linking, save.Site,
+                save.Publication), save.Comment), ct)).ToOkResult();
 }

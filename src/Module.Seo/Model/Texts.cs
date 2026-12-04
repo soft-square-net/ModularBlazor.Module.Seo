@@ -68,4 +68,28 @@ public static class Texts
     /// <summary>The starter post kinds, offered when DynamicFields' list of kinds cannot be read.</summary>
     public static IReadOnlyList<string> StarterKinds { get; } =
         ["post.news", "post.article", "post.review", "post.photo-story", "post.video", "post.blog", "post.reportage", "post.other"];
+
+    /// <summary>The crawler groups' titles on the site page (English keys).</summary>
+    public static IReadOnlyDictionary<string, string> CrawlerGroups { get; } = new Dictionary<string, string>
+    {
+        [SiteForm.Search] = "Search engines",
+        [SiteForm.AiAnswers] = "AI answers",
+        [SiteForm.AiTraining] = "AI training"
+    };
+
+    /// <summary>What each crawler group is, on the site page (English keys).</summary>
+    public static IReadOnlyDictionary<string, string> CrawlerGroupHelp { get; } = new Dictionary<string, string>
+    {
+        [SiteForm.Search] = "Crawlers that put the site's pages in search results.",
+        [SiteForm.AiAnswers] = "AI assistants that read a page to answer a question, and link back to it.",
+        [SiteForm.AiTraining] = "Crawlers that collect pages to train AI models. Blocked, tdmrep.json reserves the site's text and data mining rights."
+    };
+
+    /// <summary>The answers of a redirect (English keys).</summary>
+    public static IReadOnlyDictionary<int, string> RedirectStatuses { get; } = new Dictionary<int, string>
+    {
+        [301] = "301 Moved for good",
+        [302] = "302 Moved for now",
+        [410] = "410 Gone"
+    };
 }

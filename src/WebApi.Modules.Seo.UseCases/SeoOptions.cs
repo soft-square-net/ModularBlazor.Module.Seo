@@ -26,4 +26,7 @@ public sealed class SeoOptions
 
     /// <summary>The most concepts of a tenant the text match reads (Keywords' pages of 100). Default 2000.</summary>
     public int MaxSuggestionConcepts { get; set; } = 2000;
+
+    /// <summary>The most manual redirects a tenant may have (Site keeps them all in memory). Default 20000.</summary>
+    public int MaxRedirects { get; set; } = 20_000;
 }

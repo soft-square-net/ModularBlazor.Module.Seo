@@ -2,8 +2,9 @@
 @inherits SeoPageBase
 
 @*
-  The publication profile, per language: the publication's name and logo, its profiles elsewhere (sameAs), the primary
-  host, the trust pages, the X handle and the Google News name. Part of the SEO policy: saving it writes a new policy
+  The publication profile: AMP and the primary host (phase 3), then per language the publication's name and logo, the
+  home page's description, its profiles elsewhere (sameAs), the language's own host, the trust pages, the X handle and the
+  Google News name. Part of the SEO policy: saving it writes a new policy
   version (PUT /api/seo/policy, needs seo.policy) with the rules unchanged.
 *@
 
@@ -20,6 +21,24 @@
 
   @if (_policy is not null)
   {
+    <section class="mud-paper mud-elevation-1 seo-card">
+      <h2 class="mud-typography mud-typography-h6">@L["The site"]</h2>
+      <div class="seo-grid">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-p-primary">@L["Primary host"]</label>
+          <div class="mud-input-wrapper"><input id="seo-p-primary" class="mud-input-slot" dir="ltr" placeholder="www.example.com" @bind="_primaryHost" disabled="@(!CanEdit)" /></div>
+          <div class="mud-input-helper-text">@L["The host canonical addresses, sitemaps and hreflang use, without https://. The site's other hosts redirect to it."]</div>
+        </div>
+        <div class="mud-input-control">
+          <label class="seo-check">
+            <input type="checkbox" @bind="_amp" disabled="@(!CanEdit)" />
+            @L["AMP pages for posts"]
+          </label>
+          <div class="mud-input-helper-text">@L["Google no longer needs AMP. Off: /amp/ addresses redirect to the post's page, and the editors hide the AMP view."]</div>
+        </div>
+      </div>
+    </section>
+
     <section class="mud-paper mud-elevation-1 seo-card">
       <div class="seo-tabs" role="tablist" aria-label="@L["Languages"]">
         @foreach (var language in _forms.Keys)
@@ -71,15 +90,22 @@
             <div class="mud-input-helper-text">@L["The name in the Google News sitemap, when it differs from the name."]</div>
           </div>
           <div class="mud-input-control">
-            <label class="mud-input-label" for="seo-p-host">@L["Primary host"]</label>
-            <div class="mud-input-wrapper"><input id="seo-p-host" class="mud-input-slot" dir="ltr" placeholder="www.example.com" @bind="form.PrimaryHost" disabled="@(!CanEdit)" /></div>
-            <div class="mud-input-helper-text">@L["The host canonical addresses, sitemaps and hreflang use in this language, without https://."]</div>
+            <label class="mud-input-label" for="seo-p-host">@L["Host in this language (optional)"]</label>
+            <div class="mud-input-wrapper"><input id="seo-p-host" class="mud-input-slot" dir="ltr" placeholder="@(_primaryHost ?? "ar.example.com")" @bind="form.PrimaryHost" disabled="@(!CanEdit)" /></div>
+            <div class="mud-input-helper-text">@L["When this language has a host of its own; empty: the primary host."]</div>
           </div>
           <div class="mud-input-control">
             <label class="mud-input-label" for="seo-p-x">@L["X handle"]</label>
             <div class="mud-input-wrapper"><input id="seo-p-x" class="mud-input-slot" dir="ltr" placeholder="@@publication" maxlength="16" @bind="form.XHandle" disabled="@(!CanEdit)" /></div>
             <div class="mud-input-helper-text">@L["Written as twitter:site on every page."]</div>
           </div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-p-description">@L["Home page description"]</label>
+          <div class="mud-input-wrapper">
+            <textarea id="seo-p-description" class="mud-input-slot" dir="@dir" rows="2" maxlength="500" @bind="form.Description" disabled="@(!CanEdit)"></textarea>
+          </div>
+          <div class="mud-input-helper-text">@L["The home page's description in search results, in this language."]</div>
         </div>
 
         <h3 class="mud-typography mud-typography-subtitle1">@L["Logos"]</h3>
@@ -173,6 +199,8 @@
   private string? _language;
   private string? _newLanguage;
   private string? _comment;
+  private string? _primaryHost;
+  private bool _amp;
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
@@ -191,6 +219,8 @@
       if (_forms.Count == 0)
         foreach (var language in new[] { "ar", "en" }) _forms[language] = new ProfileForm();
       _language = _language is not null && _forms.ContainsKey(_language) ? _language : _forms.Keys.First();
+      _primaryHost = _policy.Publication?.PrimaryHost;
+      _amp = _policy.Publication?.Amp ?? false;
       _comment = null;
     });
   }
@@ -235,7 +265,12 @@
     var profiles = _forms.Where(f => !f.Value.IsEmpty).ToDictionary(f => f.Key, f => f.Value.ToProfile());
     await RunAsync(async () =>
     {
-      var saved = await Api.SavePolicyAsync(new PolicySave { BasedOn = policy.Version, Rules = policy.Rules, Profiles = profiles, Comment = string.IsNullOrWhiteSpace(_comment) ? null : _comment.Trim() });
+      var saved = await Api.SavePolicyAsync(new PolicySave
+      {
+        BasedOn = policy.Version, Rules = policy.Rules, Profiles = profiles,
+        Publication = new PublicationSettings { Amp = _amp, PrimaryHost = string.IsNullOrWhiteSpace(_primaryHost) ? null : _primaryHost.Trim() },
+        Comment = string.IsNullOrWhiteSpace(_comment) ? null : _comment.Trim()
+      });
       await MudTail.ToastAsync(string.Format(L["Saved as version {0}."], saved.Version), "success");
     }, then: LoadAsync);
   }

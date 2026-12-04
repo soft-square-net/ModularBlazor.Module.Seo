@@ -11,16 +11,30 @@ namespace soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
 /// <param name="Profiles">The publication profile per language (<c>en</c>, <c>ar</c>).</param>
 /// <param name="Linking">The keyword link settings (phase 2); null in a version saved before them, which reads as
 /// <see cref="LinkingSettings.Starter"/>.</param>
+/// <param name="Site">The site settings (phase 3: crawlers, paths kept out, thin tags, <c>llms.txt</c>); null in a version
+/// saved before them, which reads as <see cref="SiteSettings.Starter"/>.</param>
+/// <param name="Publication">AMP and the primary host (phase 3); null in a version saved before them, which reads as
+/// <see cref="PublicationSettings.Starter"/>.</param>
 public sealed record PolicyDocument(
     IReadOnlyList<RuleSetting> Rules,
     IReadOnlyDictionary<string, PublicationProfile> Profiles,
-    LinkingSettings? Linking = null)
+    LinkingSettings? Linking = null,
+    SiteSettings? Site = null,
+    PublicationSettings? Publication = null)
 {
     public static PolicyDocument Empty { get; } = new([], new Dictionary<string, PublicationProfile>());
 
     /// <summary>The keyword link settings this version applies: its own, or the starter ones when it has none.</summary>
     [JsonIgnore]
     public LinkingSettings EffectiveLinking => Linking ?? LinkingSettings.Starter;
+
+    /// <summary>The site settings this version applies: its own, or the starter ones when it has none.</summary>
+    [JsonIgnore]
+    public SiteSettings EffectiveSite => Site ?? SiteSettings.Starter;
+
+    /// <summary>AMP and the primary host this version applies: its own, or the starter ones (no AMP) when it has none.</summary>
+    [JsonIgnore]
+    public PublicationSettings EffectivePublication => Publication ?? PublicationSettings.Starter;
 }
 
 /// <summary>
@@ -34,8 +48,9 @@ public sealed record PolicyDocument(
 /// <param name="Rel">The <c>rel</c> of a keyword link to a concept's page elsewhere (its first <c>sameAs</c>):
 /// <c>nofollow</c>, <c>noopener</c>, ... (<see cref="RelValues"/>); null for none. Links to the site's own tag pages
 /// never get one.</param>
-/// <param name="TagPrefix">The path of the tenant's tag pages (<c>/tag</c>): a concept links to <c>/tag/{slug}</c>. Null
-/// while the site has no tag pages (they come with SEO phase 3): concepts link to their first <c>sameAs</c>.</param>
+/// <param name="TagPrefix">The path of the tenant's tag pages (<c>/tags</c>): a concept links to <c>/tags/{slug}</c> (the
+/// site adds the language subfolder: <c>/ar/tags/{slug}</c>) and Site serves its tag pages there. Null: the site has no tag
+/// pages, and concepts link to their first <c>sameAs</c>.</param>
 public sealed record LinkingSettings(bool Enabled, int MaxLinks, string? Rel = null, string? TagPrefix = null)
 {
     public const int MaxLinksLimit = 100;
@@ -45,10 +60,14 @@ public sealed record LinkingSettings(bool Enabled, int MaxLinks, string? Rel = n
     public static IReadOnlyList<string> RelValues { get; } = ["nofollow", "noopener", "noreferrer", "sponsored", "ugc", "external"];
 
     /// <summary>
-    /// The starter settings: on, 10 links per post, <c>nofollow</c> on links to other sites, no tag pages yet. The same
-    /// values as <c>Seo.Linking</c>'s <c>KeywordLinkSettings.Starter</c>.
+    /// The starter settings: on, 10 links per post, <c>nofollow</c> on links to other sites, tag pages at
+    /// <see cref="StarterTagPrefix"/> (phase 3: Site serves them). <c>Seo.Linking</c>'s <c>KeywordLinkSettings.Starter</c>
+    /// has no tag prefix: the policy always sends its own.
     /// </summary>
-    public static LinkingSettings Starter { get; } = new(true, 10, "nofollow", null);
+    public static LinkingSettings Starter { get; } = new(true, 10, "nofollow", StarterTagPrefix);
+
+    /// <summary>The tag pages' path in the starter policy: <c>/tags</c> (<c>/{language}/tags/{slug}</c> on the site).</summary>
+    public const string StarterTagPrefix = "/tags";
 }
 
 /// <summary>
@@ -86,10 +105,12 @@ public sealed record RuleOverride(
 /// <param name="Logo">The logo, at least 112 px (a Storage file with a public URL).</param>
 /// <param name="AmpLogo">The 600×60 logo AMP pages ask for, when the tenant uses AMP.</param>
 /// <param name="SameAs">The publication's own profiles elsewhere (social networks, Wikipedia, Wikidata).</param>
-/// <param name="PrimaryHost">The host name canonical URLs, sitemaps and hreflang use in this language (<c>www.example.com</c>).</param>
+/// <param name="PrimaryHost">The host this language is served on, when it has its own (<c>ar.example.com</c>): canonical URLs,
+/// sitemaps and hreflang use it in this language. Null: the publication's primary host (<see cref="PublicationSettings.PrimaryHost"/>).</param>
 /// <param name="TrustPages">Links to the trust pages, by schema.org property (<see cref="TrustPageKeys"/>).</param>
 /// <param name="XHandle">The X account, with its <c>@</c> (<c>twitter:site</c>).</param>
 /// <param name="GoogleNewsName">The publication name in the Google News sitemap, when it differs from <paramref name="Name"/>.</param>
+/// <param name="Description">The home page's description in this language (its <c>meta description</c>; phase 3).</param>
 public sealed record PublicationProfile(
     string? Name = null,
     string? AlternateName = null,
@@ -99,7 +120,8 @@ public sealed record PublicationProfile(
     string? PrimaryHost = null,
     IReadOnlyDictionary<string, string>? TrustPages = null,
     string? XHandle = null,
-    string? GoogleNewsName = null);
+    string? GoogleNewsName = null,
+    string? Description = null);
 
 /// <summary>An image of the profile: the Storage file's id, and the public URL it had when it was picked.</summary>
 public sealed record ProfileImage(string? AssetId, string Url, int? Width = null, int? Height = null);

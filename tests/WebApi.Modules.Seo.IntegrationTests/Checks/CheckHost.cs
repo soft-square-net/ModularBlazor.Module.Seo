@@ -86,12 +86,26 @@ public sealed class CheckHost : IAsyncDisposable
         s.AddScoped<IRenderCatalogSource, GatewayRenderCatalogSource>();
         s.AddScoped<IImageSource, StorageImageSource>();
         s.AddScoped<IConceptSource, KeywordsConceptSource>();
+        // Phase 3: the site's public answers (the indexable flag on, as in production).
+        var indexing = Substitute.For<soft.square.net.WebApi.Contracts.Indexing.IEnvironmentIndexing>();
+        indexing.Indexable.Returns(true);
+        s.AddSingleton(indexing);
+        s.AddSingleton<soft.square.net.WebApi.Modules.Seo.UseCases.Site.SiteIndexing>();
+        s.AddScoped<IReadRepository<soft.square.net.WebApi.Modules.Seo.Core.Site.Redirect>>(sp =>
+            new EfRepository<soft.square.net.WebApi.Modules.Seo.Core.Site.Redirect>(sp.GetRequiredService<SeoDbContext>()));
+        s.AddScoped<soft.square.net.WebApi.Modules.Seo.UseCases.Site.ISiteFile, soft.square.net.WebApi.Modules.Seo.UseCases.Site.RobotsFile>();
+        s.AddScoped<soft.square.net.WebApi.Modules.Seo.UseCases.Site.ISiteFile, soft.square.net.WebApi.Modules.Seo.UseCases.Site.TdmRepFile>();
         s.AddMediatorSourceGen();
 
         _app = builder.Build();
         _app.UseAuthentication();
         _app.UseAuthorization();
         Web.Checks.Check.Map(_app.MapGroup("/api/seo/check"));
+        var site = _app.MapGroup("/api/seo/site");
+        Web.Site.GetSiteSettings.Map(site);
+        Web.Site.GetSiteRedirects.Map(site);
+        Web.Site.GetSiteHead.Map(site);
+        Web.Site.GetSiteFile.Map(site);
         _app.MapPost("/publish", async (PublishCheckRequest request, IEnumerable<IPublishCheck> checks, CancellationToken ct) =>
             Results.Ok(await Task.WhenAll(checks.Select(c => c.CheckAsync(request, ct)))));
     }

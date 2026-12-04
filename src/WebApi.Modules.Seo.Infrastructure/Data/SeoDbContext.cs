@@ -5,6 +5,7 @@ using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Data.Messaging;
 using soft.square.net.WebApi.Modules.Seo.Core.LinkGraph;
 using soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
+using soft.square.net.WebApi.Modules.Seo.Core.Site;
 using soft.square.net.WebApi.Modules.Seo.Core.Suggestions;
 
 namespace soft.square.net.WebApi.Modules.Seo.Infrastructure.Data;
@@ -44,6 +45,9 @@ public sealed class SeoDbContext(DbContextOptions<SeoDbContext> options, ITenant
     public DbSet<StoredSuggestions> Suggestions => Set<StoredSuggestions>();
 
     public DbSet<DismissedSuggestion> DismissedSuggestions => Set<DismissedSuggestion>();
+
+    /// <summary>The site's manual redirects (phase 3).</summary>
+    public DbSet<Redirect> Redirects => Set<Redirect>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {

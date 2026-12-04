@@ -34,7 +34,10 @@ public class CheckLinksTests
     [Fact]
     public async Task The_check_renders_keyword_links_once_each_with_the_policys_rel()
     {
-        var result = (await Naming("en").Checker().CheckAsync("42", null, null, Ct)).Value;
+        // Without tag pages, concepts link to their first sameAs.
+        var policy = StarterPolicy.Create() with { Linking = LinkingSettings.Starter with { TagPrefix = null } };
+
+        var result = (await Naming("en").Checker(policy).CheckAsync("42", null, null, Ct)).Value;
 
         result.Displays.ShouldBe("published");
         result.KeywordLinks.Select(l => (l.ConceptId, l.Text, l.Href, l.External)).ShouldBe(
@@ -42,6 +45,14 @@ public class CheckLinksTests
             ("101", "metro line", "https://www.wikidata.org/wiki/Q1", true), // the longest label first
             ("102", "cairo", "https://www.wikidata.org/wiki/Q85", true)
         ]);
+    }
+
+    [Fact]
+    public async Task The_starter_policy_links_keywords_to_Sites_tag_pages()
+    {
+        var result = (await Naming("en").Checker().CheckAsync("42", null, null, Ct)).Value;
+
+        result.KeywordLinks.Select(l => (l.ConceptId, l.Href, l.External)).ShouldBe([("101", "/tags/metro", false), ("102", "/tags/cairo", false)]);
     }
 
     [Fact]

@@ -56,7 +56,8 @@ public class FormTests
         var received = JsonSerializer.Deserialize<Core.PolicyDocument>(sent, Web)!;
         var (normalized, problems) = Core.PolicyValidation.Normalize(received, Core.RuleCatalog.Find);
         problems.ShouldBeEmpty();
-        Core.PolicyJson.Write(normalized).ShouldBe(Core.PolicyJson.Write(Core.StarterPolicy.Create()));
+        // The policy page leaves out the site settings and AMP: the API keeps the current version's (SavePolicyHandler).
+        Core.PolicyJson.Write(normalized).ShouldBe(Core.PolicyJson.Write(Core.StarterPolicy.Create() with { Site = null, Publication = null }));
     }
 
     [Fact]
@@ -140,5 +141,59 @@ public class FormTests
 
         form.IsEmpty.ShouldBeTrue();
         ProfileForm.From(null).IsEmpty.ShouldBeTrue();
+    }
+
+    /// <summary>A policy with site settings, as the API sends it.</summary>
+    private static PolicyDto WithSite(Core.SiteSettings site) =>
+        JsonSerializer.Deserialize<PolicyDto>(JsonSerializer.Serialize(new
+        {
+            version = 3,
+            rules = Core.StarterPolicy.Create().Rules,
+            profiles = new Dictionary<string, Core.PublicationProfile>(),
+            linking = Core.LinkingSettings.Starter,
+            site,
+            publication = new Core.PublicationSettings(true, "www.daily.com"),
+            crawlers = Core.CrawlerCatalog.All
+        }, Web), Web)!;
+
+    [Fact]
+    public void The_site_form_sends_back_what_it_was_given()
+    {
+        var site = new Core.SiteSettings(new Dictionary<string, bool> { ["ai-training"] = true },
+            new Dictionary<string, bool> { ["GPTBot"] = false, ["MyBot"] = false, ["FriendBot"] = true }, ["/search"], ["# hi"], 5, true);
+
+        var form = SiteForm.From(WithSite(site));
+
+        form.Groups["ai-training"].ShouldBeTrue();
+        form.Overrides["GPTBot"].ShouldBe(false);
+        form.OwnBlocked.ShouldBe("MyBot");
+        form.TagPrefix.ShouldBe("/tags");
+        form.Allows(form.Crawlers.Single(c => c.UserAgent == "GPTBot")).ShouldBeFalse();
+        form.Allows(form.Crawlers.Single(c => c.UserAgent == "ClaudeBot")).ShouldBeTrue();
+
+        var sent = JsonSerializer.Deserialize<Core.SiteSettings>(JsonSerializer.Serialize(form.ToSettings(), Web), Web)!;
+        var (normalized, problems) = Core.PolicyValidation.Normalize(Core.StarterPolicy.Create() with { Site = sent }, Core.RuleCatalog.Find);
+        problems.ShouldBeEmpty();
+        var back = normalized.Site!;
+        foreach (var group in Core.CrawlerGroups.All) back.Allows(group).ShouldBe(site.Allows(group)); // the form names every group
+        back.Crawlers!.OrderBy(c => c.Key).ShouldBe(site.Crawlers!.OrderBy(c => c.Key));
+        (back with { Groups = null, Crawlers = null }).ShouldBe(site with { Groups = null, Crawlers = null }, new JsonComparer<Core.SiteSettings>());
+    }
+
+    [Fact]
+    public void The_site_form_changes_only_the_tag_prefix_of_the_keyword_links()
+    {
+        var form = SiteForm.From(WithSite(Core.SiteSettings.Starter));
+        form.TagPrefix = " ";
+
+        var linking = form.ToLinking(new LinkingSettings { Enabled = false, MaxLinks = 3, Rel = "ugc", TagPrefix = "/tags" });
+
+        linking.ShouldSatisfyAllConditions(l => l.Enabled.ShouldBeFalse(), l => l.MaxLinks.ShouldBe(3), l => l.Rel.ShouldBe("ugc"), l => l.TagPrefix.ShouldBeNull());
+    }
+
+    private sealed class JsonComparer<T> : IEqualityComparer<T>
+    {
+        public bool Equals(T? x, T? y) => JsonSerializer.Serialize(x, Web) == JsonSerializer.Serialize(y, Web);
+        public int GetHashCode(T obj) => 0;
     }
 }

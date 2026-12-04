@@ -49,6 +49,7 @@ public sealed class StarterPolicySeedTests : IDisposable
         services.AddScoped<IPolicyHistory>(sp => new PolicyHistory(sp.GetRequiredService<SeoDbContext>()));
         services.AddScoped<StarterPolicyUpgrader>();
         services.AddScoped<LinkingPolicyUpgrader>();
+        services.AddScoped<SitePolicyUpgrader>();
         return services.BuildServiceProvider();
     }
 

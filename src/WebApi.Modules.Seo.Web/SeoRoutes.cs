@@ -2,7 +2,9 @@ using Carter;
 using Checks = soft.square.net.WebApi.Modules.Seo.Web.Checks;
 using Links = soft.square.net.WebApi.Modules.Seo.Web.Links;
 using Policy = soft.square.net.WebApi.Modules.Seo.Web.Policy;
+using Redirects = soft.square.net.WebApi.Modules.Seo.Web.Redirects;
 using Rules = soft.square.net.WebApi.Modules.Seo.Web.Rules;
+using Site = soft.square.net.WebApi.Modules.Seo.Web.Site;
 using Suggestions = soft.square.net.WebApi.Modules.Seo.Web.Suggestions;
 
 namespace soft.square.net.WebApi.Modules.Seo.Web;
@@ -53,5 +55,19 @@ public sealed class SeoRoutes : ICarterModule
 
         var reports = app.MapGroup("/reports").WithTags("Reports").AddEndpointFilter<SeoProblemsFilter>();
         Links.Orphans.Map(reports);
+
+        // Phase 3: the manual redirects (seo.policy), and the public answers Site reads and forwards (anonymous; the
+        // tenant from the host name or X-Tenant). The JSON answers before the catch-all of the crawl files.
+        var redirects = app.MapGroup("/redirects").WithTags("Redirects").AddEndpointFilter<SeoProblemsFilter>();
+        Redirects.ListRedirects.Map(redirects);
+        Redirects.AddRedirect.Map(redirects);
+        Redirects.ChangeRedirect.Map(redirects);
+        Redirects.RemoveRedirect.Map(redirects);
+
+        var site = app.MapGroup("/site").WithTags("Site").AddEndpointFilter<SeoProblemsFilter>();
+        Site.GetSiteSettings.Map(site);
+        Site.GetSiteRedirects.Map(site);
+        Site.GetSiteHead.Map(site);
+        Site.GetSiteFile.Map(site);
     }
 }

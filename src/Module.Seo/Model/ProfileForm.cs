@@ -28,6 +28,9 @@ public sealed class ProfileForm
     public string? XHandle { get; set; }
     public string? GoogleNewsName { get; set; }
 
+    /// <summary>The home page's description in this language.</summary>
+    public string? Description { get; set; }
+
     public static ProfileForm From(PublicationProfile? profile)
     {
         var form = new ProfileForm
@@ -39,7 +42,8 @@ public sealed class ProfileForm
             SameAs = profile?.SameAs is { Count: > 0 } links ? string.Join("\n", links) : null,
             PrimaryHost = profile?.PrimaryHost,
             XHandle = profile?.XHandle,
-            GoogleNewsName = profile?.GoogleNewsName
+            GoogleNewsName = profile?.GoogleNewsName,
+            Description = profile?.Description
         };
         foreach (var (key, url) in profile?.TrustPages ?? new Dictionary<string, string>()) form.TrustPages[key] = url;
         return form;
@@ -59,7 +63,8 @@ public sealed class ProfileForm
             PrimaryHost = Clean(PrimaryHost),
             TrustPages = pages.Count == 0 ? null : pages,
             XHandle = Clean(XHandle),
-            GoogleNewsName = Clean(GoogleNewsName)
+            GoogleNewsName = Clean(GoogleNewsName),
+            Description = Clean(Description)
         };
     }
 
@@ -70,7 +75,8 @@ public sealed class ProfileForm
         {
             var p = ToProfile();
             return p.Name is null && p.AlternateName is null && p.Logo is null && p.AmpLogo is null && p.SameAs is null
-                   && p.PrimaryHost is null && p.TrustPages is null && p.XHandle is null && p.GoogleNewsName is null;
+                   && p.PrimaryHost is null && p.TrustPages is null && p.XHandle is null && p.GoogleNewsName is null
+                   && p.Description is null;
         }
     }
 

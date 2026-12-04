@@ -92,6 +92,16 @@ public sealed class LinkGraphStore(SeoDbContext db) : ILinkGraphStore
             .OrderByDescending(p => p.PublishedAt).ThenByDescending(p => p.PostId).Take(take).Select(p => p.PostId).ToListAsync(ct);
     }
 
+    public async Task<int> PostsNamingCountAsync(string conceptId, string language, CancellationToken ct)
+    {
+        var id = conceptId.Trim();
+        var lang = language.Trim().ToLowerInvariant();
+        var regional = lang + "-";
+        var naming = db.IndexedConcepts.Where(c => c.ConceptId == id).Select(c => c.PostId);
+        var inLanguage = db.IndexedPages.Where(p => p.Culture == lang || p.Culture == "" || p.Culture.StartsWith(regional)).Select(p => p.PostId);
+        return await db.IndexedPosts.AsNoTracking().Where(p => naming.Contains(p.PostId) && inLanguage.Contains(p.PostId)).CountAsync(ct);
+    }
+
     public async Task<IReadOnlyList<int>> PostsInSectionAsync(string section, int take, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(section)) return [];

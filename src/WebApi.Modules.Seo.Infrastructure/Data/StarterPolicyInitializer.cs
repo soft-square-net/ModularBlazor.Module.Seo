@@ -13,7 +13,8 @@ namespace soft.square.net.WebApi.Modules.Seo.Infrastructure.Data;
 /// tenant when it is added or re-activated, after the migrations (it is registered after them) and before the module
 /// serves that tenant. When another replica seeded the same tenant first, its version 1 stands. A policy seeded before
 /// wave 3a then gets the starter limits per language as its next version, once (<see cref="StarterPolicyUpgrader"/>), and
-/// one saved before phase 2 the keyword link settings (<see cref="LinkingPolicyUpgrader"/>).
+/// one saved before phase 2 the keyword link settings (<see cref="LinkingPolicyUpgrader"/>), and one saved before phase 3
+/// the site settings (<see cref="SitePolicyUpgrader"/>).
 /// </summary>
 public sealed class StarterPolicyInitializer(IServiceProvider services, ILogger<StarterPolicyInitializer> log) : ITenantInitializer
 {
@@ -60,6 +61,22 @@ public sealed class StarterPolicyInitializer(IServiceProvider services, ILogger<
         {
             // The stored policy no longer passes validation: it reads with the starter settings until an editor saves it.
             log.LogWarning(ex, "Could not add the keyword link settings to the SEO policy of tenant {Tenant}", tenant.Id);
+        }
+
+        // A policy saved before phase 3 gets the site settings and the tag pages' path, once (SitePolicyUpgrader).
+        await using var site = services.CreateTenantScope(tenant);
+        try
+        {
+            if (await site.ServiceProvider.GetRequiredService<SitePolicyUpgrader>().UpgradeAsync(ct) is { } version)
+                log.LogInformation("Saved the site settings as SEO policy version {Version} for tenant {Tenant}", version, tenant.Id);
+        }
+        catch (DbUpdateException)
+        {
+            // As above: someone saved at the same time; the next activation looks again.
+        }
+        catch (DomainException ex)
+        {
+            log.LogWarning(ex, "Could not add the site settings to the SEO policy of tenant {Tenant}", tenant.Id);
         }
     }
 

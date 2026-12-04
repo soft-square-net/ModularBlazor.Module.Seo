@@ -43,6 +43,12 @@ public interface ILinkGraphStore
     /// <summary>The ids of published posts naming any of these concepts, newest first, at most <paramref name="take"/>.</summary>
     Task<IReadOnlyList<int>> PostsNamingAsync(IReadOnlyCollection<string> conceptIds, int take, CancellationToken ct);
 
+    /// <summary>
+    /// How many published posts name <paramref name="conceptId"/> and have a page in <paramref name="language"/> (or in a
+    /// regional form of it, <c>ar-eg</c>, or a page without a language): the posts of its tag page, for thin tags (phase 3).
+    /// </summary>
+    Task<int> PostsNamingCountAsync(string conceptId, string language, CancellationToken ct);
+
     /// <summary>The ids of published posts in a section (primary category), newest first, at most <paramref name="take"/> (wave 7b).</summary>
     Task<IReadOnlyList<int>> PostsInSectionAsync(string section, int take, CancellationToken ct);
 
