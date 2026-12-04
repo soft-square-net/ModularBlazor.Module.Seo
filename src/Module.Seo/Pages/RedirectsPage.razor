@@ -1,0 +1,195 @@
+@page "/seo/redirects"
+@inherits SeoPageBase
+
+@*
+  The site's manual redirects (phase 3): an old address answers 301 or 302 to a new one, or 410 (gone). Site applies them
+  from GET /api/seo/site/redirects.json. Any member may read them; adding, changing and removing need seo.policy.
+  Posts' own old addresses are Content's address history, not these.
+*@
+
+<PageHeader Title="@L["Redirects"]" />
+
+<div class="mud-container seo-page">
+  <header class="seo-header">
+    <p class="mud-typography mud-typography-body1 seo-muted">
+      @L["Old addresses of the site and where they go now. A post's own old addresses redirect by themselves; add here everything else: old sections, pages of a former site, campaign addresses."]
+    </p>
+  </header>
+
+  <PageNotices Error="@Error" />
+
+  @if (CanEdit)
+  {
+    <section class="mud-paper mud-elevation-1 seo-card">
+      <h2 class="mud-typography mud-typography-h6">@(_editing is null ? L["Add a redirect"] : L["Change the redirect"])</h2>
+      <div class="seo-grid">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-r-from">@L["Old address"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense"><input id="seo-r-from" class="mud-input-slot" dir="ltr" maxlength="600" placeholder="/old-section" @bind="_from" /></div>
+          <div class="mud-input-helper-text">@L["A path on the site, with its query if it has one (/article.php?id=5)."]</div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-r-status">@L["Answer"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <select id="seo-r-status" class="mud-input-slot" @bind="_status">
+              @foreach (var (status, text) in Texts.RedirectStatuses)
+              {
+                <option value="@status">@L[text]</option>
+              }
+            </select>
+          </div>
+        </div>
+        @if (_status != 410)
+        {
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="seo-r-to">@L["New address"]</label>
+            <div class="mud-input-wrapper mud-input-wrapper--dense"><input id="seo-r-to" class="mud-input-slot" dir="ltr" maxlength="2000" placeholder="/ar/news" @bind="_to" /></div>
+            <div class="mud-input-helper-text">@L["A path on the site, or a full address elsewhere."]</div>
+          </div>
+        }
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-r-note">@L["Note (optional)"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense"><input id="seo-r-note" class="mud-input-slot" maxlength="500" @bind="_note" /></div>
+        </div>
+      </div>
+      <div class="seo-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync" disabled="@Busy">
+          @(_editing is null ? L["Add"] : L["Save"])
+        </button>
+        @if (_editing is not null)
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-medium" @onclick="Clear" disabled="@Busy">@L["Cancel"]</button>
+        }
+      </div>
+      <p class="mud-typography mud-typography-caption seo-muted">@L["Each redirect is one step: a redirect can not go to an old address that itself redirects."]</p>
+    </section>
+  }
+
+  <section class="mud-paper mud-elevation-1 seo-card">
+    <div class="seo-actions">
+      <div class="mud-input-control seo-grow">
+        <label class="mud-input-label" for="seo-r-search">@L["Search"]</label>
+        <div class="mud-input-wrapper mud-input-wrapper--dense">
+          <input id="seo-r-search" class="mud-input-slot" dir="ltr" @bind="_search" @bind:after="SearchAsync" />
+        </div>
+      </div>
+    </div>
+    @if (_page is { Items.Count: 0 })
+    {
+      <p class="mud-typography mud-typography-body2 seo-muted">@L["No redirects."]</p>
+    }
+    else if (_page is not null)
+    {
+      <div class="seo-table-scroll">
+        <table class="seo-table">
+          <thead>
+            <tr><th>@L["Old address"]</th><th>@L["Answer"]</th><th>@L["New address"]</th><th>@L["Note"]</th><th></th></tr>
+          </thead>
+          <tbody>
+            @foreach (var redirect in _page.Items)
+            {
+              <tr>
+                <td dir="ltr"><code>@redirect.From</code></td>
+                <td>@redirect.Status</td>
+                <td dir="ltr">@(redirect.To ?? "—")</td>
+                <td>@redirect.Note</td>
+                <td>
+                  @if (CanEdit)
+                  {
+                    <span class="seo-row-actions">
+                      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => Edit(redirect)" disabled="@Busy">@L["Change"]</button>
+                      <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => RemoveAsync(redirect)" disabled="@Busy">@L["Remove"]</button>
+                    </span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="seo-actions">
+        <span class="seo-muted">@string.Format(L["{0} redirects"], _page.Total)</span>
+        @if (_pageNumber > 1)
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => GoAsync(_pageNumber - 1)" disabled="@Busy">@L["Previous"]</button>
+        }
+        @if (_pageNumber * PageSize < _page.Total)
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => GoAsync(_pageNumber + 1)" disabled="@Busy">@L["Next"]</button>
+        }
+      </div>
+    }
+    else if (Busy)
+    {
+      <p class="mud-typography mud-typography-body2 seo-muted">@L["Loading…"]</p>
+    }
+  </section>
+</div>
+
+@code {
+  private const int PageSize = 50;
+
+  private RedirectPage? _page;
+  private int _pageNumber = 1;
+  private string? _search;
+  private RedirectDto? _editing;
+  private string? _from;
+  private string? _to;
+  private int _status = 301;
+  private string? _note;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private Task LoadAsync() =>
+    RunAsync(async () => _page = await Api.ListRedirectsAsync(string.IsNullOrWhiteSpace(_search) ? null : _search.Trim(), _pageNumber, PageSize));
+
+  private Task SearchAsync()
+  {
+    _pageNumber = 1;
+    return LoadAsync();
+  }
+
+  private Task GoAsync(int page)
+  {
+    _pageNumber = page;
+    return LoadAsync();
+  }
+
+  private void Edit(RedirectDto redirect)
+  {
+    _editing = redirect;
+    (_from, _to, _status, _note) = (redirect.From, redirect.To, redirect.Status, redirect.Note);
+  }
+
+  private void Clear()
+  {
+    _editing = null;
+    (_from, _to, _status, _note) = (null, null, 301, null);
+  }
+
+  private async Task SaveAsync()
+  {
+    var input = new RedirectInput { From = _from?.Trim() ?? "", To = _status == 410 ? null : _to?.Trim(), Status = _status, Note = string.IsNullOrWhiteSpace(_note) ? null : _note.Trim() };
+    var editing = _editing;
+    await RunAsync(async () =>
+    {
+      if (editing is null) await Api.AddRedirectAsync(input);
+      else await Api.ChangeRedirectAsync(editing.Id, input);
+      await MudTail.ToastAsync(L["Saved."], "success");
+      Clear();
+    }, then: LoadAsync);
+  }
+
+  private async Task RemoveAsync(RedirectDto redirect)
+  {
+    await RunAsync(async () =>
+    {
+      await Api.RemoveRedirectAsync(redirect.Id);
+      await MudTail.ToastAsync(string.Format(L["'{0}' no longer redirects."], redirect.From), "success");
+      if (_editing?.Id == redirect.Id) Clear();
+    }, then: LoadAsync);
+  }
+}

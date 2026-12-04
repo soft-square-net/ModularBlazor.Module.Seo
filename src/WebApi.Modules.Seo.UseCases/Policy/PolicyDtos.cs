@@ -15,6 +15,10 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 /// <param name="UnavailableRules">Rules this version names that no installed module provides: kept, never run.</param>
 /// <param name="Linking">The keyword link settings: this version's, or the starter ones when it was saved before them.</param>
 /// <param name="LinkingIsNew">True when this version was saved before the keyword link settings: <paramref name="Linking"/> shows the starter ones.</param>
+/// <param name="Site">The site settings (crawlers, paths kept out, robots lines, thin tags, <c>llms.txt</c>): this version's, or the starter ones.</param>
+/// <param name="Publication">AMP and the primary host: this version's, or the starter ones (no AMP).</param>
+/// <param name="SiteIsNew">True when this version was saved before the site settings: <paramref name="Site"/> and <paramref name="Publication"/> show the starter ones.</param>
+/// <param name="Crawlers">The crawlers Module.Seo ships, by group, for the site page.</param>
 public sealed record PolicyDto(
     int Version,
     bool IsStarter,
@@ -26,7 +30,11 @@ public sealed record PolicyDto(
     IReadOnlyList<string> NewRules,
     IReadOnlyList<string> UnavailableRules,
     LinkingSettings Linking,
-    bool LinkingIsNew)
+    bool LinkingIsNew,
+    SiteSettings Site,
+    PublicationSettings Publication,
+    bool SiteIsNew,
+    IReadOnlyList<Crawler> Crawlers)
 {
     public static PolicyDto From(PolicySnapshot snapshot, IRuleCatalog catalog)
     {
@@ -36,7 +44,9 @@ public sealed record PolicyDto(
         return new PolicyDto(snapshot.Version, snapshot.IsStarter, snapshot.SavedBy, snapshot.SavedAt, snapshot.Comment, rules,
             snapshot.Policy.Profiles, snapshot.IsStarter ? [] : [.. added.Select(r => r.Key)],
             [.. snapshot.Policy.Rules.Where(r => catalog.Find(r.Rule) is null).Select(r => r.Rule)],
-            snapshot.Policy.EffectiveLinking, !snapshot.IsStarter && snapshot.Policy.Linking is null);
+            snapshot.Policy.EffectiveLinking, !snapshot.IsStarter && snapshot.Policy.Linking is null,
+            snapshot.Policy.EffectiveSite, snapshot.Policy.EffectivePublication, !snapshot.IsStarter && snapshot.Policy.Site is null,
+            CrawlerCatalog.All);
     }
 }
 

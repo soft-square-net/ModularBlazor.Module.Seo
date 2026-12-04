@@ -86,12 +86,15 @@ the policy page shows it as new until the next save.
 ## The publication profile
 
 Per language (`PublicationProfile`): name, alternate name, logo and AMP logo (a Storage asset or an address, with its
-size), the profiles elsewhere (`sameAs`, at most 20 http(s) addresses), the primary host (`www.example.com`), the
+size), the home page's description (phase 3), the profiles elsewhere (`sameAs`, at most 20 http(s) addresses), the
+language's own host (`primaryHost`, `ar.example.com`; phase 3: optional, the publication's primary host otherwise), the
 trust pages by schema.org property (`publishingPrinciples`, `correctionsPolicy`, `ethicsPolicy`, `masthead`,
 `ownershipFundingInfo`, `actionableFeedbackPolicy`, `verificationFactCheckingPolicy`, `unnamedSourcesPolicy`; an
 address or a path on the site), the X handle (stored with its `@`) and the Google News name.
 
 The profile is part of the policy document, so it is versioned with the rules and a check names one version for both.
+Phase 3 adds the publication's AMP setting and primary host (`publication`) and the site settings (`site`): see
+[site.md](site.md).
 
 ## Keyword links
 
@@ -103,7 +106,7 @@ its body ([linking.md](linking.md)):
 | On | `enabled` | yes | Off: no keyword links on any post (a post can also turn them off for itself, `keywordLinks`) |
 | Links per post | `maxLinks` | 10 | 0 to 100; the post's own links count first |
 | `rel` | `rel` | `nofollow` | On links to a concept's page elsewhere (`sameAs`); words from `nofollow noopener noreferrer sponsored ugc external`, or none |
-| Tag pages | `tagPrefix` | none | The tag pages' path (`/tag`); none while the site has no tag pages, so concepts link to their first `sameAs` |
+| Tag pages | `tagPrefix` | `/tags` | The tag pages' path (`/tags`: `/{language}/tags/{slug}` on the site); none: concepts link to their first `sameAs`. Edited on the Site page (phase 3, [site.md](site.md)) |
 
 They are the same for every post kind and language. Validation writes `rel` in lower case, each word once, and the
 tag prefix as a path with a leading `/` and no trailing one; it refuses the site's root, queries, fragments and
@@ -134,8 +137,8 @@ Under `/api/seo`, for a signed-in member of the tenant.
 
 | Method and route | Permission | What it does |
 | --- | --- | --- |
-| `GET /policy` | any member | The current policy, with every catalog rule, `newRules`, `unavailableRules`, `linking` and `linkingIsNew` |
-| `PUT /policy` `{ basedOn, rules, profiles, linking, comment }` | `seo.policy` | Save the next version (without `linking`, the current keyword link settings are kept); 400 with every problem, 409 when `basedOn` is not the current version |
+| `GET /policy` | any member | The current policy, with every catalog rule, `newRules`, `unavailableRules`, `linking`, `linkingIsNew`, `site`, `publication`, `siteIsNew` and the shipped `crawlers` |
+| `PUT /policy` `{ basedOn, rules, profiles, linking, site, publication, comment }` | `seo.policy` | Save the next version (without `linking`, `site` or `publication`, the current version's are kept); 400 with every problem, 409 when `basedOn` is not the current version |
 | `GET /policy/starter` | any member | The starter policy as it is today |
 | `GET /policy/resolve?postKind=&language=` | any member | Each rule's level and limits for that kind and language, the profile in that language, the keyword link settings (`linking`) and the site's host (`siteHost`, below) |
 | `GET /policy/versions?page=&pageSize=` | any member | The saved versions, newest first (who, when, comment) |
@@ -144,9 +147,9 @@ Under `/api/seo`, for a signed-in member of the tenant.
 
 `Seo:MaxPageSize` (default 100) caps the page size of the versions.
 
-`siteHost` is the host readers reach the site on, for the panel's search preview: the profile's primary host in that
-language, else the first other language's (by language), else the tenant's first host name (the names the platform
-resolves the tenant by), in lower case; null when none is known.
+`siteHost` is the host readers reach the site on, for the panel's search preview: the language's own host, else the
+publication's primary host (phase 3), else the first other language's (by language), else the tenant's first host name
+(the names the platform resolves the tenant by), in lower case; null when none is known.
 
 ## Event
 
@@ -173,7 +176,8 @@ The **SEO** menu group, for holders of `seo.policy`:
 - **SEO policy** (`/seo/policy`): the rules by group, each with its level, limits (an empty box is the rule's default)
   and overrides per post kind and language; a preview of the rules for a kind and language (`resolve`); the history,
   where a version can be opened and restored; save with a comment, discard, or start again from the starter policy.
-  **Keyword links**: on or off, links per post, the `rel` of links to other sites and the tag pages' path.
+  **Keyword links**: on or off, links per post and the `rel` of links to other sites (the tag pages' path is on the
+  Site page).
   The post kinds come from DynamicFields (`GET /api/dynamicfields/catalog/root-post-fields`), or the starter kinds.
 - **Publication profile** (`/seo/profile`): one tab per language, a language can be added; the logos are picked from
   Storage's public images. Saving keeps the rules as they are.
@@ -190,6 +194,8 @@ the stylesheet uses logical sides and theme colours only.
   missing ones are added, and a tenant who removes them afterwards is not upgraded again.
 - **4a (SEO panel)**: `GET /policy/resolve?postKind=&language=` gives the panel what applies to the post being edited.
 - **5d (keyword links)**: built; the `linking` section above, and the library in [linking.md](linking.md).
-- Other parts of the policy in the design (robots, sitemaps, hosts, IndexNow, title templates, which concepts are
-  linked) are not in the document yet; unknown parts are ignored on read, so adding them later keeps old versions
+- **9c (the site)**: built; the `site` and `publication` sections, manual redirects and the public answers at
+  `/api/seo/site/…`, in [site.md](site.md).
+- Other parts of the policy in the design (sitemaps, IndexNow, title templates, which concepts are linked) are not in
+  the document yet; unknown parts are ignored on read, so adding them later keeps old versions
   readable.

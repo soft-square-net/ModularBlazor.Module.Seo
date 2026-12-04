@@ -7,6 +7,7 @@ using soft.square.net.WebApi.Modules.Seo.Infrastructure.Http;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Links;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Site;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Suggestions;
 
 namespace soft.square.net.WebApi.Modules.Seo.Infrastructure;
@@ -34,6 +35,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<StarterPolicySeeder>();
         services.AddScoped<StarterPolicyUpgrader>();
         services.AddScoped<LinkingPolicyUpgrader>();
+        services.AddScoped<SitePolicyUpgrader>();
         services.AddSingleton<ITenantInitializer, StarterPolicyInitializer>();
 
         // The checks read the post (Content), its fields and displays (DynamicFields) and its images (Storage) through
@@ -50,6 +52,12 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IConceptDirectory, KeywordsConceptDirectory>();
         // The link graph reads published posts and their pages as readers get them (anonymous, the event's tenant).
         services.AddScoped<IPublishedPostSource, ContentPublishedPostSource>();
+
+        // The site's files and answers (phase 3): robots.txt and tdmrep.json; wave 10b adds the sitemaps, feeds and llms.txt
+        // as more ISiteFiles.
+        services.AddSingleton<SiteIndexing>();
+        services.AddScoped<ISiteFile, RobotsFile>();
+        services.AddScoped<ISiteFile, TdmRepFile>();
         return services;
     }
 }

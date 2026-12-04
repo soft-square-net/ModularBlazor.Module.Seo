@@ -23,6 +23,10 @@ public static partial class PolicyText
 
     [GeneratedRegex("^@?[A-Za-z0-9_]{1,15}$")]
     public static partial Regex XHandlePattern();
+
+    /// <summary>A crawler's user-agent token as <c>robots.txt</c> names it: <c>GPTBot</c>, <c>Google-Extended</c>.</summary>
+    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
+    public static partial Regex UserAgentPattern();
 }
 
 /// <summary>
@@ -33,6 +37,7 @@ public static class PolicyValidation
 {
     public const int KeyMaxLength = 100;
     public const int NameMaxLength = 200;
+    public const int DescriptionMaxLength = 500;
     public const int UrlMaxLength = 2000;
     public const int MaxSameAs = 20;
     public const int MaxLimit = 100_000;
@@ -87,8 +92,79 @@ public static class PolicyValidation
             profiles[lang] = Profile(profile, lang, problems);
         }
 
-        return (new PolicyDocument(rules, profiles, Linking(policy.Linking, problems)), problems);
+        return (new PolicyDocument(rules, profiles, Linking(policy.Linking, problems), Site(policy.Site, problems),
+            Publication(policy.Publication, problems)), problems);
     }
+
+    /// <summary>
+    /// The site settings written the stored way: group keys in lower case, crawler tokens as the shipped list writes them
+    /// (a token it does not know as typed), paths with a leading <c>/</c>, empty lines and duplicates left out.
+    /// </summary>
+    private static SiteSettings? Site(SiteSettings? site, List<string> problems)
+    {
+        if (site is null) return null;
+
+        var groups = new Dictionary<string, bool>(StringComparer.Ordinal);
+        foreach (var (key, allowed) in site.Groups ?? new Dictionary<string, bool>())
+        {
+            var group = PolicyText.Key(key);
+            if (group is null || !CrawlerGroups.All.Contains(group))
+                problems.Add($"Crawlers: '{key}' is not a crawler group ({string.Join(", ", CrawlerGroups.All)}).");
+            else groups[group] = allowed;
+        }
+
+        var crawlers = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, allowed) in site.Crawlers ?? new Dictionary<string, bool>())
+        {
+            var token = PolicyText.Text(key);
+            if (token is null || !PolicyText.UserAgentPattern().IsMatch(token))
+                problems.Add($"Crawlers: '{key}' is not a crawler's user-agent token (letters, digits, '-', '_' and '.', like GPTBot).");
+            else if (crawlers.ContainsKey(token)) problems.Add($"Crawlers: '{token}' is set twice.");
+            else crawlers[CrawlerCatalog.Find(token)?.UserAgent ?? token] = allowed;
+        }
+        if (crawlers.Count > SiteSettings.MaxCrawlers) problems.Add($"Crawlers: at most {SiteSettings.MaxCrawlers} crawlers can be set one by one.");
+
+        var paths = new List<string>();
+        foreach (var value in site.Disallow ?? [])
+        {
+            var path = PolicyText.Text(value);
+            if (path is null) continue;
+            if (!path.StartsWith('/')) path = "/" + path;
+            if (path.Length > SiteSettings.PathMaxLength || path.StartsWith("//", StringComparison.Ordinal) || path.Any(c => c is '#' or '\\' ||char.IsWhiteSpace(c) || char.IsControl(c)))
+                problems.Add($"Crawlers: '{value}' is not a path on the site to keep crawlers out of (like /search).");
+            else if (!paths.Contains(path, StringComparer.Ordinal)) paths.Add(path);
+        }
+        if (paths.Count > SiteSettings.MaxDisallow) problems.Add($"Crawlers: at most {SiteSettings.MaxDisallow} paths can be kept out.");
+
+        var lines = new List<string>();
+        foreach (var value in site.RobotsLines ?? [])
+        {
+            var line = value?.Trim();
+            if (string.IsNullOrEmpty(line)) continue;
+            if (line.Length > SiteSettings.LineMaxLength || line.Any(char.IsControl))
+                problems.Add($"robots.txt: the line '{Short(line)}' is longer than {SiteSettings.LineMaxLength} characters or holds a control character.");
+            else lines.Add(line);
+        }
+        if (lines.Count > SiteSettings.MaxRobotsLines) problems.Add($"robots.txt: at most {SiteSettings.MaxRobotsLines} extra lines.");
+
+        if (site.ThinTagThreshold is < 0 or > SiteSettings.MaxThinTagThreshold)
+            problems.Add($"Tag pages: the thin-tag threshold is {site.ThinTagThreshold}; it must be between 0 and {SiteSettings.MaxThinTagThreshold}.");
+
+        return new SiteSettings(groups.Count == 0 ? null : groups, crawlers.Count == 0 ? null : crawlers, paths.Count == 0 ? null : paths,
+            lines.Count == 0 ? null : lines, site.ThinTagThreshold, site.LlmsTxt);
+    }
+
+    /// <summary>AMP and the primary host written the stored way: the host in lower case.</summary>
+    private static PublicationSettings? Publication(PublicationSettings? publication, List<string> problems)
+    {
+        if (publication is null) return null;
+        var host = PolicyText.Key(publication.PrimaryHost);
+        if (host is not null && !PolicyText.HostPattern().IsMatch(host))
+            problems.Add($"The primary host '{publication.PrimaryHost}' is not a host name (like www.example.com, without https://).");
+        return new PublicationSettings(publication.Amp, host);
+    }
+
+    private static string Short(string text) => text.Length <= 40 ? text : text[..40] + "…";
 
     /// <summary>The keyword link settings written the stored way: <c>rel</c> words in lower case and once each, the tag prefix as a path without a trailing <c>/</c>.</summary>
     private static LinkingSettings? Linking(LinkingSettings? linking, List<string> problems)
@@ -198,6 +274,9 @@ public static class PolicyValidation
         var name = Bounded(profile.Name, "name", lang, problems);
         var alternateName = Bounded(profile.AlternateName, "alternate name", lang, problems);
         var newsName = Bounded(profile.GoogleNewsName, "Google News name", lang, problems);
+        var description = PolicyText.Text(profile.Description);
+        if (description is { Length: > DescriptionMaxLength })
+            problems.Add($"The profile in '{lang}': the home page's description is longer than {DescriptionMaxLength} characters.");
 
         var sameAs = new List<string>();
         foreach (var link in profile.SameAs ?? [])
@@ -211,7 +290,7 @@ public static class PolicyValidation
 
         var host = PolicyText.Key(profile.PrimaryHost);
         if (host is not null && !PolicyText.HostPattern().IsMatch(host))
-            problems.Add($"The profile in '{lang}': '{profile.PrimaryHost}' is not a host name (like www.example.com, without https://).");
+            problems.Add($"The profile in '{lang}': the host '{profile.PrimaryHost}' is not a host name (like ar.example.com, without https://).");
 
         var pages = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (key, value) in profile.TrustPages ?? new Dictionary<string, string>())
@@ -232,7 +311,7 @@ public static class PolicyValidation
         }
 
         return new PublicationProfile(name, alternateName, Image(profile.Logo, "logo", lang, problems), Image(profile.AmpLogo, "AMP logo", lang, problems),
-            sameAs.Count == 0 ? null : sameAs, host, pages.Count == 0 ? null : pages, handle, newsName);
+            sameAs.Count == 0 ? null : sameAs, host, pages.Count == 0 ? null : pages, handle, newsName, description);
     }
 
     private static ProfileImage? Image(ProfileImage? image, string what, string lang, List<string> problems)

@@ -1,0 +1,185 @@
+@page "/seo/site"
+@inherits SeoPageBase
+
+@*
+  The site and its crawlers (phase 3): which crawlers may read the site, by group and one by one, the paths kept out,
+  extra robots.txt lines, thin tags, the tag pages' path and llms.txt. Part of the SEO policy: saving writes a new policy
+  version (PUT /api/seo/policy, needs seo.policy) with the rules and the profile unchanged.
+*@
+
+<PageHeader Title="@L["Site and crawlers"]" />
+
+<div class="mud-container seo-page">
+  <header class="seo-header">
+    <p class="mud-typography mud-typography-body1 seo-muted">
+      @L["What crawlers may read on the site: robots.txt is built from these settings, and tdmrep.json follows the AI training choice."]
+    </p>
+  </header>
+
+  <PageNotices Error="@Error" />
+
+  @if (_policy is not null && _form is not null)
+  {
+    @if (_policy.SiteIsNew)
+    {
+      <p class="mud-typography mud-typography-body2"><span class="seo-chip">@L["New settings"]</span> @L["This version was saved before the site settings: these are the starter settings until you save."]</p>
+    }
+
+    <section class="mud-paper mud-elevation-1 seo-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Crawlers"]</h2>
+      @foreach (var group in SiteForm.GroupKeys)
+      {
+        <div class="seo-crawler-group">
+          <label class="seo-check">
+            <input type="checkbox" checked="@_form.Groups[group]" disabled="@ReadOnly"
+                   @onchange="e => _form.Groups[group] = e.Value is true" />
+            <strong>@L[Texts.CrawlerGroups[group]]</strong>
+          </label>
+          <p class="mud-typography mud-typography-caption seo-muted">@L[Texts.CrawlerGroupHelp[group]]</p>
+          <table class="seo-table">
+            <thead><tr><th>@L["Crawler"]</th><th>@L["Run by"]</th><th>@L["Access"]</th></tr></thead>
+            <tbody>
+              @foreach (var crawler in _form.Crawlers.Where(c => c.Group == group))
+              {
+                var value = _form.Overrides.GetValueOrDefault(crawler.UserAgent);
+                <tr>
+                  <td dir="ltr"><code>@crawler.UserAgent</code></td>
+                  <td>@crawler.Operator</td>
+                  <td>
+                    <select class="mud-input-slot" aria-label="@crawler.UserAgent" disabled="@ReadOnly" value="@Choice(value)"
+                            @onchange="e => _form.Overrides[crawler.UserAgent] = Parse(e.Value?.ToString())">
+                      <option value="group">@(_form.Groups[group] ? L["As the group (allowed)"] : L["As the group (blocked)"])</option>
+                      <option value="allow">@L["Allowed"]</option>
+                      <option value="block">@L["Blocked"]</option>
+                    </select>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="seo-s-own">@L["Other crawlers to block"]</label>
+        <div class="mud-input-wrapper">
+          <textarea id="seo-s-own" class="mud-input-slot seo-lines" dir="ltr" rows="3" @bind="_form.OwnBlocked" disabled="@ReadOnly" placeholder="ExampleBot"></textarea>
+        </div>
+        <div class="mud-input-helper-text">@L["One user-agent token per line, for crawlers the list does not have."]</div>
+      </div>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 seo-card">
+      <h2 class="mud-typography mud-typography-h6">robots.txt</h2>
+      <div class="seo-grid">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-s-disallow">@L["Paths kept out"]</label>
+          <div class="mud-input-wrapper">
+            <textarea id="seo-s-disallow" class="mud-input-slot seo-lines" dir="ltr" rows="4" @bind="_form.Disallow" disabled="@ReadOnly" placeholder="/search"></textarea>
+          </div>
+          <div class="mud-input-helper-text">@L["One path per line; no crawler reads them (Disallow)."]</div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-s-lines">@L["Extra lines"]</label>
+          <div class="mud-input-wrapper">
+            <textarea id="seo-s-lines" class="mud-input-slot seo-lines" dir="ltr" rows="4" @bind="_form.RobotsLines" disabled="@ReadOnly"></textarea>
+          </div>
+          <div class="mud-input-helper-text">@L["Added at the end of robots.txt as they are."]</div>
+        </div>
+      </div>
+      <p class="mud-typography mud-typography-caption seo-muted">@L["Where the environment may not be indexed (staging, test), robots.txt keeps every crawler out, whatever is set here."]</p>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 seo-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Site pages"]</h2>
+      <div class="seo-grid">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-s-tags">@L["Tag pages path"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <input id="seo-s-tags" class="mud-input-slot" dir="ltr" placeholder="@L["no tag pages"]" @bind="_form.TagPrefix" disabled="@ReadOnly" />
+          </div>
+          <div class="mud-input-helper-text">@L["Like /tags: a tag page is /{language}/tags/its-slug, and keyword links go there. Empty: keywords link to their page elsewhere."]</div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-s-thin">@L["Thin tags: fewer posts than"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <input id="seo-s-thin" class="mud-input-slot" type="number" min="0" max="1000" dir="ltr" @bind="_form.ThinTagThreshold" disabled="@ReadOnly" />
+          </div>
+          <div class="mud-input-helper-text">@L["A tag page with fewer posts is noindex and left out of the sitemaps; its link still works. 0: never."]</div>
+        </div>
+      </div>
+      <label class="seo-check">
+        <input type="checkbox" @bind="_form.LlmsTxt" disabled="@ReadOnly" />
+        @L["Serve llms.txt"]
+      </label>
+      <p class="mud-typography mud-typography-caption seo-muted">@L["A summary of the site for AI tools: the publication, its sections and recent important posts."]</p>
+    </section>
+
+    @if (CanEdit)
+    {
+      <section class="mud-paper mud-elevation-1 seo-card">
+        <div class="seo-actions">
+          <div class="mud-input-control seo-grow">
+            <label class="mud-input-label" for="seo-s-comment">@L["What changed (optional)"]</label>
+            <div class="mud-input-wrapper mud-input-wrapper--dense"><input id="seo-s-comment" class="mud-input-slot" maxlength="500" @bind="_comment" /></div>
+          </div>
+          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync" disabled="@Busy">@L["Save the site settings"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Discard changes"]</button>
+        </div>
+        <p class="mud-typography mud-typography-body2 seo-muted">
+          @(_policy.IsStarter ? L["Saving also saves the starter rules as the policy's first version."] : string.Format(L["Saving makes version {0} of the policy; the rules stay as they are."], _policy.Version + 1))
+        </p>
+      </section>
+    }
+    else
+    {
+      <p class="mud-typography mud-typography-body2 seo-muted">@L["You can read the site settings; changing them needs the permission seo.policy."]</p>
+    }
+  }
+  else if (Busy)
+  {
+    <p class="mud-typography mud-typography-body2 seo-muted">@L["Loading…"]</p>
+  }
+</div>
+
+@code {
+  private PolicyDto? _policy;
+  private SiteForm? _form;
+  private string? _comment;
+
+  private bool ReadOnly => !CanEdit || Busy;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    await RunAsync(async () =>
+    {
+      _policy = await Api.GetPolicyAsync();
+      _form = SiteForm.From(_policy);
+      _comment = null;
+    });
+  }
+
+  private static string Choice(bool? value) => value switch { true => "allow", false => "block", _ => "group" };
+
+  private static bool? Parse(string? value) => value switch { "allow" => true, "block" => false, _ => null };
+
+  private async Task SaveAsync()
+  {
+    if (_policy is null || _form is null) return;
+    var policy = _policy;
+    var form = _form;
+    await RunAsync(async () =>
+    {
+      var saved = await Api.SavePolicyAsync(new PolicySave
+      {
+        BasedOn = policy.Version, Rules = policy.Rules, Profiles = policy.Profiles, Linking = form.ToLinking(policy.Linking),
+        Site = form.ToSettings(), Comment = string.IsNullOrWhiteSpace(_comment) ? null : _comment.Trim()
+      });
+      await MudTail.ToastAsync(string.Format(L["Saved as version {0}."], saved.Version), "success");
+    }, then: LoadAsync);
+  }
+}

@@ -44,6 +44,9 @@ public partial class TextsAndStylesTests
         keys.Add(Texts.Group(null));
         keys.AddRange(Texts.Units.Values);
         keys.AddRange(Texts.TrustPages.Values);
+        keys.AddRange(Texts.CrawlerGroups.Values);
+        keys.AddRange(Texts.CrawlerGroupHelp.Values);
+        keys.AddRange(Texts.RedirectStatuses.Values);
         foreach (var rule in Core.RuleCatalog.BuiltIn)
         {
             keys.Add(rule.Title);
@@ -115,11 +118,11 @@ public partial class TextsAndStylesTests
     }
 
     [Fact]
-    public void Both_pages_are_in_the_menu_only_for_those_who_set_the_policy()
+    public void Every_page_is_in_the_menu_only_for_those_who_set_the_policy()
     {
         var links = typeof(SeoPageBase).Assembly.GetCustomAttributes<MenuLinkAttribute>().ToList();
 
-        links.Select(l => l.Href).ShouldBe(["seo/policy", "seo/profile"], ignoreOrder: true);
+        links.Select(l => l.Href).ShouldBe(["seo/policy", "seo/profile", "seo/site", "seo/redirects"], ignoreOrder: true);
         links.ShouldAllBe(l => l.Permissions!.SequenceEqual(new[] { "seo.policy" }));
     }
 
@@ -160,6 +163,6 @@ public partial class TextsAndStylesTests
             .SelectMany(t => t.GetCustomAttributes<Microsoft.AspNetCore.Components.RouteAttribute>())
             .Select(r => r.Template).ToList();
 
-        routes.ShouldBe(["/seo/policy", "/seo/profile"], ignoreOrder: true);
+        routes.ShouldBe(["/seo/policy", "/seo/profile", "/seo/site", "/seo/redirects"], ignoreOrder: true);
     }
 }

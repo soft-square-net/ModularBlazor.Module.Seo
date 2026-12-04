@@ -12,14 +12,15 @@ public class LinkingSettingsTests
     public void The_starter_policy_has_the_starter_settings()
     {
         StarterPolicy.Create().Linking.ShouldBe(LinkingSettings.Starter);
-        LinkingSettings.Starter.ShouldBe(new LinkingSettings(true, 10, "nofollow", null));
+        LinkingSettings.Starter.ShouldBe(new LinkingSettings(true, 10, "nofollow", "/tags"));
     }
 
     [Fact]
-    public void The_starter_settings_are_the_libraries()
+    public void The_starter_settings_are_the_libraries_with_tag_pages()
     {
+        // Phase 3: the policy starts with Site's tag pages; the library has none (the policy always sends its own prefix).
         var library = KeywordLinkSettings.Starter;
-        LinkingSettings.Starter.ShouldBe(new LinkingSettings(library.Enabled, library.MaxLinks, library.Rel, library.TagPrefix));
+        LinkingSettings.Starter.ShouldBe(new LinkingSettings(library.Enabled, library.MaxLinks, library.Rel, LinkingSettings.StarterTagPrefix));
     }
 
     [Fact]

@@ -200,15 +200,9 @@
             <input id="seo-link-rel" class="mud-input-slot" dir="ltr" list="seo-rels" placeholder="@L["none"]" @bind="_form.Linking.Rel" disabled="@ReadOnly" />
           </div>
         </div>
-        <div class="mud-input-control">
-          <label class="mud-input-label" for="seo-link-tags">@L["Tag pages path"]</label>
-          <div class="mud-input-wrapper mud-input-wrapper--dense">
-            <input id="seo-link-tags" class="mud-input-slot" dir="ltr" placeholder="@L["no tag pages yet"]" @bind="_form.Linking.TagPrefix" disabled="@ReadOnly" />
-          </div>
-        </div>
       </div>
       <p class="mud-typography mud-typography-caption seo-muted">
-        @L["Links per post counts the post's own links first. The tag pages path is like /tag: a keyword links to /tag/its-slug."]
+        @L["Links per post counts the post's own links first. Keywords link to their tag pages, set on the Site and crawlers page."]
       </p>
       <datalist id="seo-rels">
         <option value="nofollow"></option>

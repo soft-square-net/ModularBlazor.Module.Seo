@@ -192,6 +192,58 @@ public class PolicyHandlerTests
     private static TenantInfo Tenant(params string[] hosts) => new("acme", "Acme", TenantStatus.Active, hosts, "", "");
 
     [Fact]
+    public void The_publications_primary_host_comes_after_the_languages_own_and_before_other_languages()
+    {
+        var policy = Hosts(("en", null), ("ar", "ar.daily.com")) with { Publication = new PublicationSettings(false, "www.daily.com") };
+
+        ResolvePolicyHandler.SiteHost(policy, "ar", Tenant("acme.localhost")).ShouldBe("ar.daily.com");
+        ResolvePolicyHandler.SiteHost(policy, "en", Tenant("acme.localhost")).ShouldBe("www.daily.com");
+        ResolvePolicyHandler.SiteHost(policy, null, Tenant("acme.localhost")).ShouldBe("www.daily.com");
+    }
+
+    [Fact]
+    public async Task A_save_without_site_settings_or_AMP_keeps_the_current_versions()
+    {
+        var site = new SiteSettings(new Dictionary<string, bool> { [CrawlerGroups.AiTraining] = true }, ThinTagThreshold: 5);
+        var publication = new PublicationSettings(true, "www.daily.com");
+        var policy = SeoPolicy.Create(Starter with { Site = site, Publication = publication }, RuleCatalog.Find, "user-2", TestClock.Start, null);
+        Stored(policy);
+
+        var result = await Save.Handle(new SavePolicyCommand(1, Starter with { Site = null, Publication = null }, null), TestContext.Current.CancellationToken);
+
+        result.Value.Site.ShouldBe(site with { Groups = new Dictionary<string, bool> { [CrawlerGroups.AiTraining] = true } }, new SiteComparer());
+        result.Value.Publication.ShouldBe(publication);
+        result.Value.SiteIsNew.ShouldBeFalse();
+        result.Value.Crawlers.ShouldBe(CrawlerCatalog.All);
+
+        var changed = await Save.Handle(new SavePolicyCommand(2, Starter with { Site = null, Publication = new PublicationSettings(false, null) }, null),
+            TestContext.Current.CancellationToken);
+        changed.Value.Publication.Amp.ShouldBeFalse();
+        changed.Value.Site.ThinTagThreshold.ShouldBe(5);
+    }
+
+    [Fact]
+    public async Task A_version_saved_before_the_site_settings_is_shown_with_the_starter_ones()
+    {
+        Stored(SeoPolicy.Create(Starter with { Site = null, Publication = null }, RuleCatalog.Find, "user-2", TestClock.Start, null));
+
+        var result = await new GetPolicyHandler(Reader, _catalog).Handle(new GetPolicyQuery(), TestContext.Current.CancellationToken);
+
+        result.Value.SiteIsNew.ShouldBeTrue();
+        result.Value.Site.ShouldBe(SiteSettings.Starter);
+        result.Value.Publication.Amp.ShouldBeFalse();
+    }
+
+    /// <summary>Site settings compared by their JSON (records compare dictionaries by reference).</summary>
+    private sealed class SiteComparer : IEqualityComparer<SiteSettings>
+    {
+        public bool Equals(SiteSettings? x, SiteSettings? y) =>
+            System.Text.Json.JsonSerializer.Serialize(x, PolicyJson.Options) == System.Text.Json.JsonSerializer.Serialize(y, PolicyJson.Options);
+
+        public int GetHashCode(SiteSettings obj) => 0;
+    }
+
+    [Fact]
     public void The_site_host_is_the_profiles_in_the_posts_language()
     {
         ResolvePolicyHandler.SiteHost(Hosts(("en", "www.daily.com"), ("ar", "ar.daily.com")), "ar", Tenant("acme.localhost")).ShouldBe("ar.daily.com");

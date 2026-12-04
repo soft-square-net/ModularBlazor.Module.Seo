@@ -76,16 +76,18 @@ public sealed class ResolvePolicyHandler(PolicyReader reader, IRuleCatalog catal
     }
 
     /// <summary>
-    /// The site's host for a language: that language's profile, else the first other profile (by language) with a
-    /// primary host, else the tenant's first host name (the names the platform resolves the tenant by).
+    /// The site's host for a language: that language's own host, else the publication's primary host, else the first
+    /// other profile (by language) with a host, else the tenant's first host name (the names the platform resolves the
+    /// tenant by).
     /// </summary>
     public static string? SiteHost(PolicyDocument policy, string? language, TenantInfo? tenant)
     {
         if (language is not null && Host(policy.Profiles.GetValueOrDefault(language)?.PrimaryHost) is { } own) return own;
+        if (Host(policy.EffectivePublication.PrimaryHost) is { } primary) return primary;
         foreach (var (_, profile) in policy.Profiles.OrderBy(p => p.Key, StringComparer.Ordinal))
             if (Host(profile.PrimaryHost) is { } other) return other;
         return tenant?.Hosts?.Select(Host).FirstOrDefault(h => h is not null);
     }
 
-    private static string? Host(string? host) => string.IsNullOrWhiteSpace(host) ? null : host.Trim().TrimEnd('/').ToLowerInvariant();
+    internal static string? Host(string? host) => string.IsNullOrWhiteSpace(host) ? null : host.Trim().TrimEnd('/').ToLowerInvariant();
 }
