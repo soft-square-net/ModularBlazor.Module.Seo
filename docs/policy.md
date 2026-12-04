@@ -196,6 +196,8 @@ the stylesheet uses logical sides and theme colours only.
 - **5d (keyword links)**: built; the `linking` section above, and the library in [linking.md](linking.md).
 - **9c (the site)**: built; the `site` and `publication` sections, manual redirects and the public answers at
   `/api/seo/site/…`, in [site.md](site.md).
-- Other parts of the policy in the design (sitemaps, IndexNow, title templates, which concepts are linked) are not in
+- **10b (sitemaps and feeds)**: built; `site.sitemapLeaveOut` (address prefixes left out of the sitemaps), the
+  sitemaps, the feeds and `llms.txt` in [site.md](site.md).
+- Other parts of the policy in the design (a news sitemap and image entries on or off, IndexNow, title templates, which concepts are linked) are not in
   the document yet; unknown parts are ignored on read, so adding them later keeps old versions
   readable.

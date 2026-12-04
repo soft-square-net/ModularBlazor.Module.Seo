@@ -102,6 +102,19 @@ public sealed class LinkGraphStore(SeoDbContext db) : ILinkGraphStore
         return await db.IndexedPosts.AsNoTracking().Where(p => naming.Contains(p.PostId) && inLanguage.Contains(p.PostId)).CountAsync(ct);
     }
 
+    public async Task<IReadOnlyList<string>> NamedConceptsAsync(int take, CancellationToken ct)
+    {
+        var published = db.IndexedPosts.Select(p => p.PostId);
+        return await db.IndexedConcepts.AsNoTracking().Where(c => published.Contains(c.PostId))
+            .GroupBy(c => c.ConceptId).Select(g => new { Id = g.Key, Posts = g.Select(c => c.PostId).Distinct().Count() })
+            .OrderByDescending(g => g.Posts).ThenBy(g => g.Id).Take(take).Select(g => g.Id).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<string>> SectionsAsync(int take, CancellationToken ct) =>
+        await db.IndexedPosts.AsNoTracking().Where(p => p.Section != null)
+            .GroupBy(p => p.Section!).Select(g => new { Section = g.Key, Posts = g.Count() })
+            .OrderByDescending(g => g.Posts).ThenBy(g => g.Section).Take(take).Select(g => g.Section).ToListAsync(ct);
+
     public async Task<IReadOnlyList<int>> PostsInSectionAsync(string section, int take, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(section)) return [];

@@ -53,11 +53,19 @@ public static class InfrastructureServiceExtensions
         // The link graph reads published posts and their pages as readers get them (anonymous, the event's tenant).
         services.AddScoped<IPublishedPostSource, ContentPublishedPostSource>();
 
-        // The site's files and answers (phase 3): robots.txt and tdmrep.json; wave 10b adds the sitemaps, feeds and llms.txt
-        // as more ISiteFiles.
+        // The site's files and answers (phase 3): robots.txt and tdmrep.json (9c); the sitemaps, feeds and llms.txt (10b),
+        // from Content's public lists (anonymous, the request's tenant). robots.txt lists the sitemaps in this order.
         services.AddSingleton<SiteIndexing>();
+        services.AddScoped<ISiteLists, ContentSiteLists>();
+        services.AddScoped<SiteCatalog>();
+        services.AddScoped<SitemapPlan>();
         services.AddScoped<ISiteFile, RobotsFile>();
         services.AddScoped<ISiteFile, TdmRepFile>();
+        services.AddScoped<ISiteFile, SitemapIndexFile>();
+        services.AddScoped<ISiteFile, NewsSitemapFile>();
+        services.AddScoped<ISiteFile, SitemapPartFile>();
+        services.AddScoped<ISiteFile, FeedFile>();
+        services.AddScoped<ISiteFile, LlmsTxtFile>();
         return services;
     }
 }

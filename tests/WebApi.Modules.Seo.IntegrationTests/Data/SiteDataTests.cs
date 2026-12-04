@@ -130,11 +130,13 @@ public sealed class SiteDataTests : IDisposable
         await context.SaveChangesAsync(Ct);
     }
 
-    private async Task IndexAsync(int postId, string culture, params string[] concepts)
+    private Task IndexAsync(int postId, string culture, params string[] concepts) => IndexInSectionAsync(postId, culture, null, concepts);
+
+    private async Task IndexInSectionAsync(int postId, string culture, string? section, params string[] concepts)
     {
         await using var context = _database.For("acme");
         var post = new IndexedPost(postId, $"p{postId}");
-        post.Update(1, "post.news", $"Post {postId}", null, Now, Now, false, Now);
+        post.Update(1, "post.news", $"Post {postId}", section, Now, Now, false, Now);
         context.Add(post);
         context.Add(new IndexedPage(postId, culture, $"/news/post-{postId}", $"Post {postId}"));
         foreach (var concept in concepts) context.Add(new IndexedConcept(postId, concept, "keywords"));
@@ -201,6 +203,26 @@ public sealed class SiteDataTests : IDisposable
         var answer = await AnswerAsync(h => h.Handle(new GetSiteRedirectsQuery(), Ct));
 
         answer.Items.ShouldBe([new SiteRedirect("/a-old", null, 410), new SiteRedirect("/b-old", "/b", 301)]);
+    }
+
+    [Fact]
+    public async Task The_sitemaps_find_the_sections_and_named_concepts_most_posts_first()
+    {
+        await IndexInSectionAsync(1, "en", "press1-12", "metro", "cairo");
+        await IndexInSectionAsync(2, "en", "press2-12", "metro");
+        await IndexInSectionAsync(3, "ar", "press1-7", "metro", "cairo", "tram");
+        await IndexInSectionAsync(4, "ar", "press1-7");
+        await IndexInSectionAsync(5, "ar", "press1-7");
+        await IndexInSectionAsync(6, "en", null, "tram");
+
+        await using var context = _database.For("acme");
+        var graph = new LinkGraphStore(context);
+        (await graph.SectionsAsync(10, Ct)).ShouldBe(["press1-7", "press1-12", "press2-12"]);
+        (await graph.SectionsAsync(1, Ct)).ShouldBe(["press1-7"]);
+        (await graph.NamedConceptsAsync(10, Ct)).ShouldBe(["metro", "cairo", "tram"]);
+        (await graph.NamedConceptsAsync(2, Ct)).ShouldBe(["metro", "cairo"]);
+        await using var other = _database.For("other");
+        (await new LinkGraphStore(other).NamedConceptsAsync(10, Ct)).ShouldBeEmpty();
     }
 
     [Fact]

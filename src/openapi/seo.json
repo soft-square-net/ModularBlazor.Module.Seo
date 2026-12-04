@@ -1005,7 +1005,7 @@
         "tags": [
           "Site"
         ],
-        "summary": "A crawl file of the site: robots.txt, .well-known/tdmrep.json (sitemaps, feeds and llms.txt later).",
+        "summary": "A crawl file of the site: robots.txt, .well-known/tdmrep.json, the sitemaps, the feeds and llms.txt.",
         "operationId": "Seo_GetSiteFile",
         "parameters": [
           {
@@ -1032,6 +1032,16 @@
                 }
               },
               "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/rss+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/atom+xml": {
                 "schema": {
                   "type": "string"
                 }
@@ -2622,6 +2632,15 @@
           "llmsTxt": {
             "type": "boolean",
             "default": false
+          },
+          "sitemapLeaveOut": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

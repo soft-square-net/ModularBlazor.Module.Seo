@@ -147,11 +147,24 @@ public static class PolicyValidation
         }
         if (lines.Count > SiteSettings.MaxRobotsLines) problems.Add($"robots.txt: at most {SiteSettings.MaxRobotsLines} extra lines.");
 
+        var leaveOut = new List<string>();
+        foreach (var value in site.SitemapLeaveOut ?? [])
+        {
+            var path = PolicyText.Text(value);
+            if (path is null) continue;
+            path = "/" + path.Trim('/');
+            if (path == "/" || path.Length > SiteSettings.PathMaxLength || path.Contains("//", StringComparison.Ordinal)
+                || path.Any(c => c is '#' or '?' or '*' or '$' or '\\' || char.IsWhiteSpace(c) || char.IsControl(c)))
+                problems.Add($"Sitemaps: '{value}' is not an address prefix to leave out of the sitemaps (like /opinion).");
+            else if (!leaveOut.Contains(path, StringComparer.Ordinal)) leaveOut.Add(path);
+        }
+        if (leaveOut.Count > SiteSettings.MaxSitemapLeaveOut) problems.Add($"Sitemaps: at most {SiteSettings.MaxSitemapLeaveOut} prefixes can be left out.");
+
         if (site.ThinTagThreshold is < 0 or > SiteSettings.MaxThinTagThreshold)
             problems.Add($"Tag pages: the thin-tag threshold is {site.ThinTagThreshold}; it must be between 0 and {SiteSettings.MaxThinTagThreshold}.");
 
         return new SiteSettings(groups.Count == 0 ? null : groups, crawlers.Count == 0 ? null : crawlers, paths.Count == 0 ? null : paths,
-            lines.Count == 0 ? null : lines, site.ThinTagThreshold, site.LlmsTxt);
+            lines.Count == 0 ? null : lines, site.ThinTagThreshold, site.LlmsTxt, leaveOut.Count == 0 ? null : leaveOut);
     }
 
     /// <summary>AMP and the primary host written the stored way: the host in lower case.</summary>

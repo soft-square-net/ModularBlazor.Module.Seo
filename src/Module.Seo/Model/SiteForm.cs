@@ -5,7 +5,7 @@ namespace soft.square.net.Module.Seo.Model;
 /// <summary>
 /// The site page's editable copy of the site settings: each crawler group allowed or blocked, each shipped crawler
 /// following its group or overridden, crawlers of the tenant's own to block, the paths kept out, extra robots.txt lines,
-/// the thin-tag threshold, <c>llms.txt</c>, and the tag pages' path (kept in the keyword link settings).
+/// the prefixes left out of the sitemaps, the thin-tag threshold, <c>llms.txt</c>, and the tag pages' path (kept in the keyword link settings).
 /// </summary>
 public sealed class SiteForm
 {
@@ -37,6 +37,9 @@ public sealed class SiteForm
     /// <summary>Extra robots.txt lines.</summary>
     public string? RobotsLines { get; set; }
 
+    /// <summary>Address prefixes left out of the sitemaps, one per line.</summary>
+    public string? SitemapLeaveOut { get; set; }
+
     public int ThinTagThreshold { get; set; } = 3;
     public bool LlmsTxt { get; set; }
 
@@ -51,6 +54,7 @@ public sealed class SiteForm
             Crawlers = policy.Crawlers ?? [],
             Disallow = Lines(site?.Disallow),
             RobotsLines = Lines(site?.RobotsLines),
+            SitemapLeaveOut = Lines(site?.SitemapLeaveOut),
             ThinTagThreshold = site?.ThinTagThreshold ?? 3,
             LlmsTxt = site?.LlmsTxt ?? false,
             TagPrefix = policy.Linking?.TagPrefix
@@ -80,6 +84,7 @@ public sealed class SiteForm
         foreach (var token in Split(OwnBlocked)) crawlers[token] = false;
         var disallow = Split(Disallow);
         var lines = Split(RobotsLines);
+        var leaveOut = Split(SitemapLeaveOut);
         return new SiteSettings
         {
             Groups = new Dictionary<string, bool>(Groups),
@@ -87,7 +92,8 @@ public sealed class SiteForm
             Disallow = disallow.Count == 0 ? null : disallow,
             RobotsLines = lines.Count == 0 ? null : lines,
             ThinTagThreshold = ThinTagThreshold,
-            LlmsTxt = LlmsTxt
+            LlmsTxt = LlmsTxt,
+            SitemapLeaveOut = leaveOut.Count == 0 ? null : leaveOut
         };
     }
 
