@@ -59,6 +59,7 @@ public static class InfrastructureServiceExtensions
         // from Content's public lists (anonymous, the request's tenant). robots.txt lists the sitemaps in this order.
         services.AddSingleton<SiteIndexing>();
         services.AddScoped<ISiteLists, ContentSiteLists>();
+        services.AddSingleton<SiteCacheEpochs>();
         services.AddScoped<SiteCatalog>();
         services.AddScoped<SitemapPlan>();
         services.AddScoped<ISiteFile, RobotsFile>();

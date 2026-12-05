@@ -50,6 +50,9 @@ public static class ServiceConfigs
         services.AddScoped<PostIndexer>();
         foreach (var pattern in SeoEvents.Subscriptions)
             services.AddIntegrationHandler<PostIndexHandler>(pattern);
+        // MD3: a file withdrawn from a live post refreshes the sitemaps and feeds and purges a CDN (after the index).
+        services.AddIntegrationHandler<soft.square.net.WebApi.Modules.Seo.UseCases.Site.WithdrawnAssetHandler>(
+            soft.square.net.Content.Contracts.ContentEventTypes.PostUpdated);
 
         // Wave 7b: the keyword suggestions. The cheap sources are this module's providers of the platform's
         // IKeywordSuggester (declared in the manifest); the service asks every module's through the host's

@@ -12,6 +12,9 @@ and the **SEO panel** that Content's post page and the ContentDesigner studio sh
 and [docs/panel.md](docs/panel.md). **`Seo.Linking`**, the library that adds keyword links to a rendered body, is
 built and tested ([docs/linking.md](docs/linking.md)) and wired into rendering through `Seo.Linking.Rendering`, with
 the **link graph**, **cornerstones** and the **`seo.related`** display node ([docs/links.md](docs/links.md)).
+
+A file withdrawn from a live post refreshes the sitemaps and feeds and purges a CDN, when one is installed
+([docs/withdrawn-assets.md](docs/withdrawn-assets.md), [العربية](docs/withdrawn-assets.ar.md)).
 **Keyword suggestions** (the cheap sources, merged and kept per version, dismissed per post), the rule "a strong
 match left out", **link suggestions** and the **orphan report** are in [docs/suggestions.md](docs/suggestions.md).
 
