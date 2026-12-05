@@ -68,7 +68,8 @@ public sealed record SiteSubjectPage(string Id, string Name, string Slug, string
 /// under the policy's threshold, as <c>head.json</c> counts them), each confirmed with its list.</item>
 /// </list>
 /// </summary>
-public sealed partial class SiteCatalog(ISiteLists lists, ILinkGraphStore graph, IMemoryCache cache, ITenantContext tenant, IOptions<SeoOptions> options)
+public sealed partial class SiteCatalog(ISiteLists lists, ILinkGraphStore graph, IMemoryCache cache, ITenantContext tenant, IOptions<SeoOptions> options,
+    SiteCacheEpochs? epochs = null)
 {
     /// <summary>The largest page Content's lists give.</summary>
     public const int ListPageSize = 100;
@@ -164,7 +165,7 @@ public sealed partial class SiteCatalog(ISiteLists lists, ILinkGraphStore graph,
 
     private async Task<T> CachedAsync<T>(string key, TimeSpan lifetime, Func<Task<T>> read)
     {
-        var full = $"seo:site:{Tenant}:{key}";
+        var full = $"seo:site:{Tenant}:{epochs?.Of(Tenant) ?? 0}:{key}";
         if (cache.TryGetValue(full, out T? hit) && hit is not null) return hit;
         var value = await read();
         cache.Set(full, value, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = lifetime, Size = 1 });
