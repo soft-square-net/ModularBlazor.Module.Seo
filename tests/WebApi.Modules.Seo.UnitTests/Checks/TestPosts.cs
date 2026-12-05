@@ -163,8 +163,18 @@ public static class TestPosts
 }
 
 /// <summary>Content, DynamicFields and Storage for a checker, in memory.</summary>
-public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSource, IConceptSource
+public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSource, IConceptSource, IRichResultSource
 {
+    /// <summary>DynamicFields' rich-result answer (null: it does not answer); by default nothing is missing.</summary>
+    public RichResultCheck? RichResult { get; set; } = new("Article", []);
+    public int RichResultReads { get; private set; }
+
+    Task<RichResultCheck?> IRichResultSource.CheckAsync(RenderContent post, CancellationToken ct)
+    {
+        RichResultReads++;
+        return Task.FromResult(RichResult);
+    }
+
     /// <summary>Keywords' concepts by id (the check's keyword links); <see cref="KeywordsDown"/>: Keywords does not answer.</summary>
     public Dictionary<string, PostConcept> Concepts { get; set; } = new(StringComparer.Ordinal);
     public bool KeywordsDown { get; set; }
@@ -237,7 +247,7 @@ public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSourc
         return new PostChecker(this, catalogs ?? this, this, this, new DisplayPageRenderer(services, NullLoggerFactory.Instance),
             services.GetRequiredService<SeoRenderScope>(), new PolicyReader(policies, catalog), catalog, rules ?? BuiltInPageRules.All, cache ?? new MemoryCache(new MemoryCacheOptions()), tenants,
             Options.Create(new SeoOptions { CheckCacheMinutes = cacheMinutes }), new FixedTime(), NullLogger<PostChecker>.Instance,
-            directory, suggestions);
+            directory, suggestions, this);
     }
 
     private sealed class ListedRelatedPosts(TestSources sources) : IRelatedPostSource

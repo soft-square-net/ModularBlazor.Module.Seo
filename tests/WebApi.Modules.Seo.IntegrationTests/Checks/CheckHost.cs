@@ -85,6 +85,7 @@ public sealed class CheckHost : IAsyncDisposable
         s.AddScoped<IPostSource, ContentPostSource>();
         s.AddScoped<IRenderCatalogSource, GatewayRenderCatalogSource>();
         s.AddScoped<IImageSource, StorageImageSource>();
+        s.AddScoped<IRichResultSource, GatewayRichResultSource>();
         s.AddScoped<IConceptSource, KeywordsConceptSource>();
         // Phase 3: the site's public answers (the indexable flag on, as in production).
         var indexing = Substitute.For<soft.square.net.WebApi.Contracts.Indexing.IEnvironmentIndexing>();

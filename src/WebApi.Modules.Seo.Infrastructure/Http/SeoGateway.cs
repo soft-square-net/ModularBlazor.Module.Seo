@@ -74,6 +74,52 @@ public sealed class ContentPostSource(SeoGateway gateway, ILogger<ContentPostSou
 }
 
 /// <summary>
+/// DynamicFields' rich-result check (<c>POST /api/dynamicfields/content/rich-result</c>, as the caller). Null when it
+/// does not answer with one, including from a DynamicFields without the route.
+/// </summary>
+public sealed class GatewayRichResultSource(SeoGateway gateway, ILogger<GatewayRichResultSource> log) : IRichResultSource
+{
+    private sealed record Requirement(string? Feature);
+    private sealed record Report(Requirement? Requirement, IReadOnlyList<RichResultGap>? Missing);
+
+    public async Task<RichResultCheck?> CheckAsync(RenderContent post, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await gateway.Client().PostAsJsonAsync("api/dynamicfields/content/rich-result",
+                new { root = Node(post, depth: 1) }, SeoGateway.Json, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                log.LogDebug("DynamicFields answered {Status} to the rich-result check", (int)response.StatusCode);
+                return null;
+            }
+            var report = await response.Content.ReadFromJsonAsync<Report>(SeoGateway.Json, ct);
+            return report is { Requirement: { } requirement, Missing: { } missing } ? new RichResultCheck(requirement.Feature, missing) : null;
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException
+                                      || (e is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            log.LogWarning(e, "DynamicFields did not answer the rich-result check");
+            return null;
+        }
+    }
+
+    /// <summary>The tree as DynamicFields takes it: content and style are objects, also when the post has none.</summary>
+    private static object Node(RenderContent c, int depth) => new
+    {
+        field = c.Field,
+        fieldVersion = c.FieldVersion,
+        content = Object(c.Content),
+        style = Object(c.Style),
+        nodeId = c.NodeId,
+        children = depth >= 12 ? [] : (c.Children ?? []).Select(child => Node(child, depth + 1)).ToArray()
+    };
+
+    private static JsonElement Object(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Object ? value : JsonSerializer.SerializeToElement(new Dictionary<string, string>());
+}
+
+/// <summary>
 /// DynamicFields' fields and displays for the renderer: the library's <see cref="HttpRenderCatalogSource"/>
 /// (<c>GET /api/dynamicfields/fields/{key}/versions/{n}</c>, <c>POST /api/dynamicfields/displays/resolve</c>) through the
 /// gateway. Published field versions are cached for good, displays for five minutes, per tenant (the library's caches).

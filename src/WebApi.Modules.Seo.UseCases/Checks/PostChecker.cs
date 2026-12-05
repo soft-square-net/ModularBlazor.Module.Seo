@@ -43,10 +43,13 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs, IImageSource images, IConceptSource conceptSource,
     DisplayPageRenderer renderer, SeoRenderScope renderScope, PolicyReader policies, IRuleCatalog ruleCatalog, IEnumerable<IPageRule> rules,
     IMemoryCache cache, ITenantContext tenant, IOptions<SeoOptions> options, TimeProvider clock, ILogger<PostChecker> log,
-    IConceptDirectory? directory = null, ISuggestionStore? suggestionStore = null)
+    IConceptDirectory? directory = null, ISuggestionStore? suggestionStore = null, IRichResultSource? richResults = null)
 {
     /// <summary>The rule that warns of a concept the text names strongly that the post leaves out.</summary>
     public const string StrongMatchRule = "strong-match-missing";
+
+    /// <summary>The rule that warns of a property the kind's rich result requires; its data is DynamicFields'.</summary>
+    public const string RichResultRule = "rich-result-complete";
 
     /// <summary>The display checks render: the post page.</summary>
     public const string Display = "full";
@@ -181,13 +184,19 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
             else context.Notes.Add("Keywords did not answer: the concepts the text names could not be looked up (strong-match-missing).");
         }
 
+        if (richResults is not null && resolved.Any(r => r.Rule == RichResultRule && r.Available && r.Level != SeoLevel.Off))
+        {
+            context.RichResult = await richResults.CheckAsync(language.Tree, ct);
+            if (context.RichResult is null) context.Notes.Add("DynamicFields did not say what the kind's rich result needs (rich-result-complete).");
+        }
+
         var findings = new List<(int Order, CheckFindingDto Finding)>();
         var notChecked = new List<string>();
         for (var order = 0; order < resolved.Count; order++)
         {
             var rule = resolved[order];
             if (!rule.Available || rule.Level == SeoLevel.Off) continue;
-            if (!_rules.TryGetValue(rule.Rule, out var check))
+            if (!_rules.TryGetValue(rule.Rule, out var check) || (rule.Rule == RichResultRule && context.RichResult is null))
             {
                 notChecked.Add(rule.Rule);
                 continue;

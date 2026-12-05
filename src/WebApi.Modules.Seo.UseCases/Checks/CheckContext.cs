@@ -40,6 +40,12 @@ public sealed class CheckContext(PostLanguage post, RenderField rootField, IRend
     /// </summary>
     public IReadOnlyList<Suggestions.ConceptMatch>? Matches { get; set; }
 
+    /// <summary>
+    /// What DynamicFields says the post lacks for its kind's rich result; null when it was not asked (the rule is off) or
+    /// did not answer.
+    /// </summary>
+    public RichResultCheck? RichResult { get; set; }
+
     public string Culture => Post.Culture;
     public string PostKind => Post.Post.PostKind;
 
