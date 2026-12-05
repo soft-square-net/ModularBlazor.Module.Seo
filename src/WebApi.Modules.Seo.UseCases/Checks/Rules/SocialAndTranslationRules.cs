@@ -8,9 +8,23 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks.Rules;
 /// </summary>
 public sealed record SocialCard(string? Title, string TitleProperty, string? Description, string DescriptionProperty, string? Image, string ImageProperty)
 {
-    /// <summary>Open Graph: <c>ogTitle</c>, <c>ogDescription</c>, <c>ogImage</c>, else the SEO title (or headline), the description and the lead image.</summary>
+    /// <summary>Which of the title, description and image come from the post kind's defaults (W9 P2).</summary>
+    public (bool Title, bool Description, bool Image) FromDefault { get; init; }
+
+    /// <summary>
+    /// Open Graph: <c>ogTitle</c>, <c>ogDescription</c>, <c>ogImage</c>, else the kind's share defaults, else the SEO title
+    /// (or headline), the description and the lead image (then the kind's fallback image). With DynamicFields' resolved
+    /// values (<see cref="CheckContext.Resolved"/>), the card is exactly what the page's head says.
+    /// </summary>
     public static SocialCard OpenGraph(CheckContext c)
     {
+        if (c.Resolved is { } r)
+            return new(r.ShareTitle.Value, r.ShareTitle.Property, r.ShareDescription.Value, r.ShareDescription.Property, r.Image.Value, r.Image.Property)
+            {
+                FromDefault = (r.ShareTitle.IsDefault || (r.ShareTitle.Property == "seoTitle" && c.DefaultTitle is not null),
+                    r.ShareDescription.IsDefault || (r.ShareDescription.Property == "description" && c.DefaultDescription is not null),
+                    r.Image.IsDefault)
+            };
         var seoTitle = c.Text("seoTitle") is not null ? "seoTitle" : c.HeadlineKey;
         var lead = c.LeadImage?.Key ?? "image";
         return new(
@@ -26,7 +40,11 @@ public sealed record SocialCard(string? Title, string TitleProperty, string? Des
         return new(
             c.Text("xTitle") ?? og.Title, c.Text("xTitle") is not null ? "xTitle" : og.TitleProperty,
             c.Text("xDescription") ?? og.Description, c.Text("xDescription") is not null ? "xDescription" : og.DescriptionProperty,
-            c.Id("xImage") ?? og.Image, c.Id("xImage") is not null ? "xImage" : og.ImageProperty);
+            c.Id("xImage") ?? og.Image, c.Id("xImage") is not null ? "xImage" : og.ImageProperty)
+        {
+            FromDefault = (c.Text("xTitle") is null && og.FromDefault.Title, c.Text("xDescription") is null && og.FromDefault.Description,
+                c.Id("xImage") is null && og.FromDefault.Image)
+        };
     }
 }
 
@@ -59,19 +77,28 @@ public abstract class SocialCardRule : IPageRule
         else if (info.Width < limits["minImageWidth"])
             yield return new(c.Say("The {0} card's image is {1} px wide; it needs {2} px.", "عرض صورة بطاقة {0} {1} بكسل؛ تحتاج إلى {2} بكسل.",
                     c.ArabicMessages ? ar : en, info.Width, limits["minImageWidth"]),
-                c.Say("Choose a larger image for the card.", "اختر صورة أكبر للبطاقة."), card.ImageProperty,
+                card.FromDefault.Image
+                    ? c.Say("Choose a larger image for the card, or a larger fallback image for the kind in DynamicFields.",
+                        "اختر صورة أكبر للبطاقة، أو صورة احتياطية أكبر للنوع في DynamicFields.")
+                    : c.Say("Choose a larger image for the card.", "اختر صورة أكبر للبطاقة."), card.ImageProperty,
                 Measure: new(info.Width, limits["minImageWidth"], LimitUnits.Pixels));
 
         if (card.Title is { } title && TextMeasure.Characters(title) is var t && t > limits["maxTitleChars"])
             yield return new(c.Say("The {0} card's title has {1} characters; it shows about {2}.", "في عنوان بطاقة {0} {1} حرفًا؛ تعرض نحو {2}.",
                     c.ArabicMessages ? ar : en, t, limits["maxTitleChars"]),
-                c.Say("Write a shorter title for the card.", "اكتب عنوانًا أقصر للبطاقة."), card.TitleProperty,
+                card.FromDefault.Title
+                    ? c.Say("Write a shorter title for the card, or shorten the kind's default in DynamicFields.",
+                        "اكتب عنوانًا أقصر للبطاقة، أو اختصر القالب الافتراضي للنوع في DynamicFields.")
+                    : c.Say("Write a shorter title for the card.", "اكتب عنوانًا أقصر للبطاقة."), card.TitleProperty,
                 Measure: new(t, limits["maxTitleChars"], LimitUnits.Characters));
 
         if (card.Description is { } description && TextMeasure.Characters(description) is var d && d > limits["maxDescriptionChars"])
             yield return new(c.Say("The {0} card's description has {1} characters; it shows about {2}.", "في وصف بطاقة {0} {1} حرفًا؛ تعرض نحو {2}.",
                     c.ArabicMessages ? ar : en, d, limits["maxDescriptionChars"]),
-                c.Say("Write a shorter description for the card.", "اكتب وصفًا أقصر للبطاقة."), card.DescriptionProperty,
+                card.FromDefault.Description
+                    ? c.Say("Write a shorter description for the card, or shorten the kind's default in DynamicFields.",
+                        "اكتب وصفًا أقصر للبطاقة، أو اختصر القالب الافتراضي للنوع في DynamicFields.")
+                    : c.Say("Write a shorter description for the card.", "اكتب وصفًا أقصر للبطاقة."), card.DescriptionProperty,
                 Measure: new(d, limits["maxDescriptionChars"], LimitUnits.Characters));
     }
 }

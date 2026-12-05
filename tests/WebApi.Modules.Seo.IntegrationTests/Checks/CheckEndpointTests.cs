@@ -75,6 +75,39 @@ public sealed class CheckEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_post_without_a_description_is_checked_with_its_kinds_default()
+    {
+        await _host.StoreAsync(StarterPolicy.Create());
+        _host.Gateway.Post = TestPosts.Post(TestPosts.GoodValues().With(("description", null)), TestPosts.GoodBody());
+        // As DynamicFields' POST /content/seo-defaults writes it (W9 P2).
+        _host.Gateway.SeoDefaultsAnswer = """
+            { "title": { "value": "Cairo opens metro Line 4", "source": "Fallback", "property": "headline", "template": null },
+              "description": { "value": "Line 4 links Giza to New Cairo and will carry a million riders a day, the transport minister said on Sunday.",
+                               "source": "Default", "property": "description", "template": "{summary}" },
+              "shareTitle": { "value": "Cairo opens metro Line 4", "source": "Fallback", "property": "headline", "template": null },
+              "shareDescription": { "value": "Line 4 links Giza to New Cairo and will carry a million riders a day, the transport minister said on Sunday.",
+                                    "source": "Fallback", "property": "description", "template": null },
+              "image": { "value": "img-lead", "source": "Fallback", "property": "image", "template": null },
+              "unknownTokens": [] }
+            """;
+
+        using var json = JsonDocument.Parse(await (await CheckAsync(new { postId = "42" })).Content.ReadAsStringAsync(Ct));
+
+        json.RootElement.GetProperty("findings").EnumerateArray().Select(f => f.GetProperty("rule").GetString())
+            .ShouldNotContain("description-required");
+        using var sent = JsonDocument.Parse(_host.Gateway.SeoDefaultsRequests.ShouldHaveSingleItem());
+        sent.RootElement.GetProperty("culture").GetString().ShouldBe("en");
+        sent.RootElement.GetProperty("root").GetProperty("field").GetString().ShouldBe("post.news");
+
+        // A DynamicFields without the route: the post's own values, as before, and a note.
+        _host.Gateway.SeoDefaultsAnswer = null;
+        _host.Gateway.Post = _host.Gateway.Post with { Version = 4 };
+        using var without = JsonDocument.Parse(await (await CheckAsync(new { postId = "42" })).Content.ReadAsStringAsync(Ct));
+        without.RootElement.GetProperty("findings").EnumerateArray().Select(f => f.GetProperty("rule").GetString())
+            .ShouldContain("description-required");
+    }
+
+    [Fact]
     public async Task Without_the_rich_result_route_the_rule_is_not_checked()
     {
         await _host.StoreAsync(StarterPolicy.Create());

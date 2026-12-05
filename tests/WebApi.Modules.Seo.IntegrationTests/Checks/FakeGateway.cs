@@ -45,6 +45,12 @@ public sealed class FakeGateway : HttpMessageHandler
     /// <summary>The bodies sent to the rich-result route.</summary>
     public List<string> RichResultRequests { get; } = [];
 
+    /// <summary>DynamicFields' head values resolved with the kind's defaults, as its API writes them; null: 404.</summary>
+    public string? SeoDefaultsAnswer { get; set; }
+
+    /// <summary>The bodies sent to the seo-defaults route.</summary>
+    public List<string> SeoDefaultsRequests { get; } = [];
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var path = request.RequestUri!.PathAndQuery;
@@ -69,6 +75,13 @@ public sealed class FakeGateway : HttpMessageHandler
         {
             RichResultRequests.Add(await request.Content!.ReadAsStringAsync(ct));
             return RichResultAnswer is { } answer
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer, System.Text.Encoding.UTF8, "application/json") }
+                : new HttpResponseMessage(HttpStatusCode.NotFound); // a DynamicFields without the route
+        }
+        if (path == "/api/dynamicfields/content/seo-defaults")
+        {
+            SeoDefaultsRequests.Add(await request.Content!.ReadAsStringAsync(ct));
+            return SeoDefaultsAnswer is { } answer
                 ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer, System.Text.Encoding.UTF8, "application/json") }
                 : new HttpResponseMessage(HttpStatusCode.NotFound); // a DynamicFields without the route
         }

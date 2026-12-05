@@ -163,11 +163,25 @@ public static class TestPosts
 }
 
 /// <summary>Content, DynamicFields and Storage for a checker, in memory.</summary>
-public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSource, IConceptSource, IRichResultSource
+public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSource, IConceptSource, IRichResultSource, ISeoDefaultsSource
 {
     /// <summary>DynamicFields' rich-result answer (null: it does not answer); by default nothing is missing.</summary>
     public RichResultCheck? RichResult { get; set; } = new("Article", []);
     public int RichResultReads { get; private set; }
+
+    /// <summary>
+    /// DynamicFields' head values resolved with the kind's defaults (W9 P2): null (the default) asks nothing, as a
+    /// DynamicFields without the route; a function answers with what it returns (null: no answer).
+    /// </summary>
+    public Func<RenderContent, string, string?, ResolvedSeoCheck?>? SeoDefaults { get; set; }
+
+    public List<(string Culture, string? SiteName)> SeoDefaultsAsked { get; } = [];
+
+    Task<ResolvedSeoCheck?> ISeoDefaultsSource.ResolveAsync(RenderContent post, string culture, string? siteName, CancellationToken ct)
+    {
+        SeoDefaultsAsked.Add((culture, siteName));
+        return Task.FromResult(SeoDefaults?.Invoke(post, culture, siteName));
+    }
 
     Task<RichResultCheck?> IRichResultSource.CheckAsync(RenderContent post, CancellationToken ct)
     {
@@ -247,7 +261,7 @@ public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSourc
         return new PostChecker(this, catalogs ?? this, this, this, new DisplayPageRenderer(services, NullLoggerFactory.Instance),
             services.GetRequiredService<SeoRenderScope>(), new PolicyReader(policies, catalog), catalog, rules ?? BuiltInPageRules.All, cache ?? new MemoryCache(new MemoryCacheOptions()), tenants,
             Options.Create(new SeoOptions { CheckCacheMinutes = cacheMinutes }), new FixedTime(), NullLogger<PostChecker>.Instance,
-            directory, suggestions, this);
+            directory, suggestions, this, SeoDefaults is null ? null : this);
     }
 
     private sealed class ListedRelatedPosts(TestSources sources) : IRelatedPostSource

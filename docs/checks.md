@@ -15,6 +15,7 @@ rules of [page-rules.md](page-rules.md).
 - [Existing tenants](#existing-tenants)
 - [Not checked yet](#not-checked-yet)
 - [Rich results](#rich-results)
+- [Post kind defaults](#post-kind-defaults)
 
 ## When checks run
 
@@ -168,3 +169,22 @@ data lacks. The requirements are DynamicFields', not copied here: the check send
 `POST /api/dynamicfields/content/rich-result` as the caller. Recommended properties are not reported, and a kind with
 no rich result says nothing. With a DynamicFields that does not have the route (or that does not answer) the rule is
 listed under `notChecked`.
+
+## Post kind defaults
+
+A post kind can have default templates for the SEO title, the meta description and the share card's title, description
+and fallback image (DynamicFields, `docs/seo-defaults.md`: tokens such as `{headline} | {site}`). The page's head uses
+them when the post has no value of its own, so the checks do too. For `title-width`, `description-required`,
+`description-length`, `og-set` and `x-set` the check sends the post's tree, language and site name to
+`POST /api/dynamicfields/content/seo-defaults` as the caller, and the rules read the values it resolves:
+
+- A post's own value always wins and is checked as before.
+- A post that relies on a default is not missing that value: no `description-required` finding, and no "no image"
+  finding when the kind's fallback image fills the card. The kind's image is measured like the post's.
+- A default that resolves too long (or too short) gets the usual finding. The message names the template, and the fix
+  is to write the post's own value or change the kind's default in DynamicFields.
+- `title-width` measures the whole title a default writes (with the site name, if the template has `{site}`), because
+  that is the title the page shows.
+
+A DynamicFields without the route (or one that does not answer) leaves the post's own values to be checked, as before
+the defaults, and a note says so. DynamicFields owns the templates and the tokens; this module keeps no copy.

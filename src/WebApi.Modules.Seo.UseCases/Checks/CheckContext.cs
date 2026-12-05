@@ -46,6 +46,19 @@ public sealed class CheckContext(PostLanguage post, RenderField rootField, IRend
     /// </summary>
     public RichResultCheck? RichResult { get; set; }
 
+    /// <summary>
+    /// The post's head values resolved with its kind's search and sharing defaults (W9 P2); null when DynamicFields was not
+    /// asked or did not answer. Title, description and social card rules check these, so a post that relies on a default
+    /// is checked on the text the page shows.
+    /// </summary>
+    public ResolvedSeoCheck? Resolved { get; set; }
+
+    /// <summary>The page title from the kind's default template, when the post has no SEO title of its own.</summary>
+    public ResolvedSeoValue? DefaultTitle => Text("seoTitle") is null && Resolved?.Title is { IsDefault: true } t ? t : null;
+
+    /// <summary>The meta description from the kind's default template, when the post has no description of its own.</summary>
+    public ResolvedSeoValue? DefaultDescription => Text("description") is null && Resolved?.Description is { IsDefault: true } d ? d : null;
+
     public string Culture => Post.Culture;
     public string PostKind => Post.Post.PostKind;
 

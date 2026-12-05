@@ -114,6 +114,39 @@ public interface IRichResultSource
 }
 
 /// <summary>
+/// One head value as DynamicFields resolves it (W9 P2): the text or image id, where it came from (<c>Post</c>: the post's own
+/// value; <c>Default</c>: the kind's template; <c>Fallback</c>: the headline, the description, the lead image; <c>None</c>),
+/// the post value that sets it, and for a default the template.
+/// </summary>
+public sealed record ResolvedSeoValue(string? Value, string Source, string Property, string? Template = null)
+{
+    public const string Post = "Post";
+    public const string Default = "Default";
+
+    /// <summary>The value is the post kind's default, filled in with the post's tokens.</summary>
+    public bool IsDefault => Source == Default && Value is not null;
+}
+
+/// <summary>
+/// A post's head values resolved with its kind's search and sharing defaults: the post's own value always wins, then the
+/// kind's default, then the old fallback. <see cref="UnknownTokens"/>: tokens the templates use that DynamicFields does
+/// not know (they render as nothing).
+/// </summary>
+public sealed record ResolvedSeoCheck(ResolvedSeoValue Title, ResolvedSeoValue Description, ResolvedSeoValue ShareTitle,
+    ResolvedSeoValue ShareDescription, ResolvedSeoValue Image, IReadOnlyList<string>? UnknownTokens = null);
+
+/// <summary>
+/// Asks DynamicFields for a post's head values resolved with its kind's search and sharing defaults
+/// (<c>POST /api/dynamicfields/content/seo-defaults</c>, as the caller). DynamicFields owns the defaults and the tokens, so
+/// this module keeps no copy. Null when it can not be asked (refused, down, or a version of DynamicFields without it):
+/// the rules then read the post's own values, as before the defaults.
+/// </summary>
+public interface ISeoDefaultsSource
+{
+    Task<ResolvedSeoCheck?> ResolveAsync(RenderContent post, string culture, string? siteName, CancellationToken ct);
+}
+
+/// <summary>
 /// Storage's information on the images a post names (widths, renditions, the alternative text Storage keeps), by file
 /// id. Files that are not images, or that Storage does not answer for, are left out.
 /// </summary>
