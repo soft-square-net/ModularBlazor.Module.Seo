@@ -14,6 +14,7 @@ rules of [page-rules.md](page-rules.md).
 - [Glyph widths](#glyph-widths)
 - [Existing tenants](#existing-tenants)
 - [Not checked yet](#not-checked-yet)
+- [Rich results](#rich-results)
 
 ## When checks run
 
@@ -111,6 +112,7 @@ decides what that means); a legacy post passes.
 | `paragraph-length` | warning | At most 150 words in a paragraph |
 | `heading-structure` | warning | One h1 on the page; heading levels do not skip |
 | `slug-length` | warning | The language's slug is at most 75 characters |
+| `rich-result-complete` | warning | The post kind's rich result has every property Google requires ([Rich results](#rich-results)) |
 | `translation-complete` | warning | A translation has the headline, description, SEO title, social texts and slug the original has |
 
 The social cards fall back as the renderer does: `ogTitle` → `seoTitle` → `headline`, `xTitle` → the Open Graph title, and
@@ -157,4 +159,12 @@ once: not when version 1 already had the limits, and not after it has saved its 
 On in the starter policy but with no checker in this wave; listed in `notChecked`: `duplicate-title`,
 `duplicate-description` (need a search over other posts), `about-in-title`, `about-in-first-paragraph`,
 `keywords-in-title`, `strong-match-missing` (need concepts), `title-style`, `internal-link`, `external-links`,
-`link-text` (need the site's hosts), `author-required` (needs users), `rich-result-complete`, `noindex-in-news`.
+`link-text` (need the site's hosts), `author-required` (needs users), `noindex-in-news`.
+
+## Rich results
+
+`rich-result-complete` warns once for each property Google requires for the post kind's rich result that the page's
+data lacks. The requirements are DynamicFields', not copied here: the check sends the post's tree to
+`POST /api/dynamicfields/content/rich-result` as the caller. Recommended properties are not reported, and a kind with
+no rich result says nothing. With a DynamicFields that does not have the route (or that does not answer) the rule is
+listed under `notChecked`.

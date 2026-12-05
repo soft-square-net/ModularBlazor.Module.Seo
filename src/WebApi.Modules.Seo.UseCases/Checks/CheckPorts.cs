@@ -1,5 +1,6 @@
 using System.Text.Json;
 using soft.square.net.DynamicFields.Rendering.Host;
+using soft.square.net.DynamicFields.Rendering.Model;
 using soft.square.net.Seo.Linking.Rendering;
 
 namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
@@ -91,6 +92,25 @@ public interface IPostSource
 public interface IConceptSource
 {
     Task<IReadOnlyList<PostConcept>?> ConceptsAsync(IReadOnlyCollection<string> ids, CancellationToken ct);
+}
+
+/// <summary>A schema.org property a post lacks for its kind's rich result, and the root value that would carry it.</summary>
+public sealed record RichResultGap(string Property, bool Required, string? ValueKey, string? ValueLabel);
+
+/// <summary>
+/// DynamicFields' answer on a post's rich result: the Google feature (<c>Recipe</c>; null: the kind earns none) and what
+/// the post's JSON-LD lacks for it.
+/// </summary>
+public sealed record RichResultCheck(string? Feature, IReadOnlyList<RichResultGap> Missing);
+
+/// <summary>
+/// Asks DynamicFields what a post lacks for its kind's rich result (<c>POST /api/dynamicfields/content/rich-result</c>,
+/// as the caller). DynamicFields owns the requirements, so this module keeps no copy. Null when it can not be asked
+/// (refused, down, or a version of DynamicFields without it): the rule is then listed as not checked.
+/// </summary>
+public interface IRichResultSource
+{
+    Task<RichResultCheck?> CheckAsync(RenderContent post, CancellationToken ct);
 }
 
 /// <summary>

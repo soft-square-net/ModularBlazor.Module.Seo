@@ -39,6 +39,12 @@ public sealed class FakeGateway : HttpMessageHandler
     /// <summary>The bodies of the display resolve requests, as sent.</summary>
     public List<string> Resolves { get; } = [];
 
+    /// <summary>DynamicFields' rich-result answer, as its API writes it; null: 404.</summary>
+    public string? RichResultAnswer { get; set; }
+
+    /// <summary>The bodies sent to the rich-result route.</summary>
+    public List<string> RichResultRequests { get; } = [];
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var path = request.RequestUri!.PathAndQuery;
@@ -58,6 +64,13 @@ public sealed class FakeGateway : HttpMessageHandler
             var parts = path.Split('/'); // /api/dynamicfields/fields/{key}/versions/{n}
             var field = Catalog.Field(Uri.UnescapeDataString(parts[4]), int.Parse(parts[6]));
             return field is null ? new HttpResponseMessage(HttpStatusCode.NotFound) : Json(new { field, versions = new[] { 1 } }, RenderJson.Options);
+        }
+        if (path == "/api/dynamicfields/content/rich-result")
+        {
+            RichResultRequests.Add(await request.Content!.ReadAsStringAsync(ct));
+            return RichResultAnswer is { } answer
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer, System.Text.Encoding.UTF8, "application/json") }
+                : new HttpResponseMessage(HttpStatusCode.NotFound); // a DynamicFields without the route
         }
         if (path == "/api/dynamicfields/displays/resolve")
         {

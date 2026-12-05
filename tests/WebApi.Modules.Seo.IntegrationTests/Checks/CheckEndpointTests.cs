@@ -51,6 +51,40 @@ public sealed class CheckEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_rich_result_rule_reads_what_DynamicFields_says_is_missing()
+    {
+        await _host.StoreAsync(StarterPolicy.Create());
+        _host.Gateway.RichResultAnswer = """
+            { "requirement": { "schemaType": "Recipe", "feature": "Recipe", "required": ["name","image"], "recommended": [], "source": null },
+              "missing": [ { "property": "image", "required": true, "valueKey": "image", "valueLabel": "Main image" } ], "complete": false }
+            """;
+
+        using var json = JsonDocument.Parse(await (await CheckAsync(new { postId = "42" })).Content.ReadAsStringAsync(Ct));
+
+        var finding = json.RootElement.GetProperty("findings").EnumerateArray()
+            .Single(f => f.GetProperty("rule").GetString() == "rich-result-complete");
+        finding.GetProperty("message").GetString()!.ShouldContain("Recipe");
+        json.RootElement.GetProperty("passed").GetBoolean().ShouldBeTrue();
+        using var sent = JsonDocument.Parse(_host.Gateway.RichResultRequests.ShouldHaveSingleItem());
+        var root = sent.RootElement.GetProperty("root");
+        root.GetProperty("field").GetString().ShouldBe("post.news");
+        root.GetProperty("fieldVersion").GetInt32().ShouldBe(1);
+        root.GetProperty("content").ValueKind.ShouldBe(JsonValueKind.Object);
+        root.GetProperty("style").ValueKind.ShouldBe(JsonValueKind.Object);
+        root.GetProperty("children").GetArrayLength().ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task Without_the_rich_result_route_the_rule_is_not_checked()
+    {
+        await _host.StoreAsync(StarterPolicy.Create());
+
+        using var json = JsonDocument.Parse(await (await CheckAsync(new { postId = "42" })).Content.ReadAsStringAsync(Ct));
+
+        json.RootElement.GetProperty("notChecked").EnumerateArray().Select(r => r.GetString()).ShouldContain("rich-result-complete");
+    }
+
+    [Fact]
     public async Task The_studio_asks_for_the_display_drafts()
     {
         await _host.StoreAsync(StarterPolicy.Create());
