@@ -48,6 +48,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IImageSource, StorageImageSource>();
         // What a post lacks for its kind's rich result: DynamicFields' requirements (rich-result-complete).
         services.AddScoped<IRichResultSource, GatewayRichResultSource>();
+        services.AddScoped<ISeoDefaultsSource, GatewaySeoDefaultsSource>();
         // The check's keyword links read the post's concepts from Keywords, as the caller.
         services.AddScoped<IConceptSource, KeywordsConceptSource>();
         // The keyword suggestions' text match and the "a strong match left out" rule read the tenant's concepts (wave 7b).

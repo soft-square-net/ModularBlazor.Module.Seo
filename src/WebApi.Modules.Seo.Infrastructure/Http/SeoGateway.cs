@@ -74,6 +74,36 @@ public sealed class ContentPostSource(SeoGateway gateway, ILogger<ContentPostSou
 }
 
 /// <summary>
+/// DynamicFields' head values resolved with the post kind's search and sharing defaults
+/// (<c>POST /api/dynamicfields/content/seo-defaults</c>, as the caller). Null when it does not answer with them, including
+/// from a DynamicFields without the route.
+/// </summary>
+public sealed class GatewaySeoDefaultsSource(SeoGateway gateway, ILogger<GatewaySeoDefaultsSource> log) : ISeoDefaultsSource
+{
+    public async Task<ResolvedSeoCheck?> ResolveAsync(RenderContent post, string culture, string? siteName, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await gateway.Client().PostAsJsonAsync("api/dynamicfields/content/seo-defaults",
+                new { root = GatewayRichResultSource.Node(post, depth: 1), culture, siteName }, SeoGateway.Json, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                log.LogDebug("DynamicFields answered {Status} to resolve the search and sharing defaults", (int)response.StatusCode);
+                return null;
+            }
+            var resolved = await response.Content.ReadFromJsonAsync<ResolvedSeoCheck>(SeoGateway.Json, ct);
+            return resolved is { Title: not null, Description: not null, ShareTitle: not null, ShareDescription: not null, Image: not null } ? resolved : null;
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException
+                                      || (e is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            log.LogWarning(e, "DynamicFields did not resolve the search and sharing defaults");
+            return null;
+        }
+    }
+}
+
+/// <summary>
 /// DynamicFields' rich-result check (<c>POST /api/dynamicfields/content/rich-result</c>, as the caller). Null when it
 /// does not answer with one, including from a DynamicFields without the route.
 /// </summary>
@@ -105,7 +135,7 @@ public sealed class GatewayRichResultSource(SeoGateway gateway, ILogger<GatewayR
     }
 
     /// <summary>The tree as DynamicFields takes it: content and style are objects, also when the post has none.</summary>
-    private static object Node(RenderContent c, int depth) => new
+    internal static object Node(RenderContent c, int depth) => new
     {
         field = c.Field,
         fieldVersion = c.FieldVersion,

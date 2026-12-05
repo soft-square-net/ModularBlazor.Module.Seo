@@ -43,8 +43,13 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs, IImageSource images, IConceptSource conceptSource,
     DisplayPageRenderer renderer, SeoRenderScope renderScope, PolicyReader policies, IRuleCatalog ruleCatalog, IEnumerable<IPageRule> rules,
     IMemoryCache cache, ITenantContext tenant, IOptions<SeoOptions> options, TimeProvider clock, ILogger<PostChecker> log,
-    IConceptDirectory? directory = null, ISuggestionStore? suggestionStore = null, IRichResultSource? richResults = null)
+    IConceptDirectory? directory = null, ISuggestionStore? suggestionStore = null, IRichResultSource? richResults = null,
+    ISeoDefaultsSource? seoDefaults = null)
 {
+    /// <summary>The rules that read the head values a post kind's defaults can write (W9 P2).</summary>
+    public static readonly IReadOnlySet<string> HeadRules =
+        new HashSet<string>(StringComparer.Ordinal) { "title-width", "description-required", "description-length", "og-set", "x-set" };
+
     /// <summary>The rule that warns of a concept the text names strongly that the post leaves out.</summary>
     public const string StrongMatchRule = "strong-match-missing";
 
@@ -157,10 +162,17 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
         if (!loaded.IsSuccess) return loaded.Map(_ => default(CheckResultDto)!);
         var (catalog, rootField) = loaded.Value;
 
-        var found = await images.ImagesAsync([.. FileIds(language.Tree, catalog)], ct);
-        var sources = new RenderSources { Images = found, AssetOrigin = images.AssetOrigin };
         var profile = policy.Policy.Profiles.GetValueOrDefault(PolicyLanguage(language.Culture))
                       ?? policy.Policy.Profiles.GetValueOrDefault(PolicyLanguage(language.OriginalLanguage));
+        // W9 P2: the head values with the kind's defaults, so the rules check what the page shows.
+        ResolvedSeoCheck? head = null;
+        var resolving = seoDefaults is not null && resolved.Any(r => HeadRules.Contains(r.Rule) && r.Available && r.Level != SeoLevel.Off);
+        if (resolving) head = await seoDefaults!.ResolveAsync(language.Tree, language.Culture, profile?.Name, ct);
+
+        var fileIds = FileIds(language.Tree, catalog).ToHashSet(StringComparer.Ordinal);
+        if (head?.Image is { IsDefault: true, Value: { } kindImage }) fileIds.Add(kindImage); // the kind's fallback image is measured too
+        var found = await images.ImagesAsync([.. fileIds], ct);
+        var sources = new RenderSources { Images = found, AssetOrigin = images.AssetOrigin };
         var page = new PageInfo
         {
             OriginalLanguage = language.OriginalLanguage,
@@ -176,8 +188,11 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
             PageFacts.Read(rendered.Html, CheckContext.BodyTextOf(language.Tree, catalog)), arabic)
         {
             Named = named,
-            Dismissed = dismissed.ToHashSet(StringComparer.Ordinal)
+            Dismissed = dismissed.ToHashSet(StringComparer.Ordinal),
+            Resolved = head
         };
+        if (resolving && head is null)
+            context.Notes.Add("DynamicFields did not resolve the kind's search and sharing defaults: the post's own values were checked.");
         if (matching)
         {
             if (await directory!.ConceptsAsync(ct) is { } concepts) context.Matches = ConceptMatcher.Find(PostText.From(context, named), concepts);
