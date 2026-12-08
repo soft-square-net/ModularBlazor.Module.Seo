@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Seo.Core;
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Contracts.Indexing;
 using soft.square.net.WebApi.Contracts.Tenancy;
@@ -92,20 +93,24 @@ public sealed record GetSiteFileQuery(string? Path) : IQuery<Result<SiteFile>>;
 public sealed class GetSiteFileHandler(IEnumerable<ISiteFile> files, PolicyReader reader, SiteIndexing indexing, ITenantContext tenant)
     : IQueryHandler<GetSiteFileQuery, Result<SiteFile>>
 {
+    /// <summary>The 503's detail when Content's lists did not answer (in the caller's language).</summary>
+    public const string SiteListsDown = "Content's lists could not be read; try again later.";
+
     public async ValueTask<Result<SiteFile>> Handle(GetSiteFileQuery query, CancellationToken ct)
     {
         var path = (query.Path ?? "").Trim().TrimStart('/');
         var file = files.FirstOrDefault(f => f.Serves(path));
-        if (file is null) return Result<SiteFile>.NotFound($"Module.Seo serves no '/{path}'.");
+        if (file is null) return Result<SiteFile>.NotFound(Texts.T("Module.Seo serves no '/{0}'.", path));
         SiteFile? answer;
         try
         {
             answer = await file.ServeAsync(new SiteRequest(path, await reader.CurrentAsync(ct), indexing.Indexable, tenant.Tenant), ct);
         }
-        catch (SiteListsUnavailableException e)
+        catch (SiteListsUnavailableException)
         {
-            return Result<SiteFile>.Unavailable(e.Message);
+            // Why (Content's status, or the exception) is in Content's client log; the caller reads the general reason.
+            return Result<SiteFile>.Unavailable(Texts.T(SiteListsDown));
         }
-        return answer is null ? Result<SiteFile>.NotFound($"There is no '/{path}' on this site.") : answer;
+        return answer is null ? Result<SiteFile>.NotFound(Texts.T("There is no '/{0}' on this site.", path)) : answer;
     }
 }

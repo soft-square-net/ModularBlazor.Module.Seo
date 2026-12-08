@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Seo.Core;
 using soft.square.net.WebApi.Modules.Seo.Core.LinkGraph;
 
 namespace soft.square.net.WebApi.Modules.Seo.UseCases.Links;
@@ -46,11 +47,11 @@ public sealed class CornerstoneHandlers(ILinkGraphStore store, IAccessScopes acc
 
     public async ValueTask<Result<CornerstoneDto>> Handle(MarkCornerstoneCommand command, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 } me) return Result<CornerstoneDto>.Unauthorized("Sign in first.");
+        if (access.UserId is not { Length: > 0 } me) return Result<CornerstoneDto>.Unauthorized(Texts.T("Sign in first."));
         if (command.Note is { Length: > Cornerstone.NoteMaxLength })
-            return Result<CornerstoneDto>.Invalid(new ValidationError("note", $"The note is at most {Cornerstone.NoteMaxLength} characters."));
+            return Result<CornerstoneDto>.Invalid(new ValidationError("note", Texts.T("The note is at most {0} characters.", Cornerstone.NoteMaxLength)));
         if (await store.PostAsync(command.PostId, ct) is null)
-            return Result<CornerstoneDto>.NotFound($"Post {command.PostId} is not published; only published posts can be cornerstones (or set its Cornerstone value before publishing).");
+            return Result<CornerstoneDto>.NotFound(Texts.T("Post {0} is not published; only published posts can be cornerstones (or set its Cornerstone value before publishing).", command.PostId));
 
         var now = clock.GetUtcNow();
         var marked = await store.CornerstoneAsync(command.PostId, ct);
@@ -66,9 +67,9 @@ public sealed class CornerstoneHandlers(ILinkGraphStore store, IAccessScopes acc
 
     public async ValueTask<Result> Handle(UnmarkCornerstoneCommand command, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 }) return Result.Unauthorized("Sign in first.");
+        if (access.UserId is not { Length: > 0 }) return Result.Unauthorized(Texts.T("Sign in first."));
         if (await store.CornerstoneAsync(command.PostId, ct) is not { } marked)
-            return Result.NotFound($"Post {command.PostId} is not a cornerstone.");
+            return Result.NotFound(Texts.T("Post {0} is not a cornerstone.", command.PostId));
         store.Remove(marked);
         await store.SaveAsync(ct);
         return Result.Success();
@@ -118,7 +119,7 @@ public sealed class GetPostLinksHandler(ILinkGraphStore store) : IQueryHandler<G
 {
     public async ValueTask<Result<PostLinksDto>> Handle(GetPostLinksQuery query, CancellationToken ct)
     {
-        if (query.PostId <= 0) return Result<PostLinksDto>.Invalid(new ValidationError("postId", "Name the post (its id)."));
+        if (query.PostId <= 0) return Result<PostLinksDto>.Invalid(new ValidationError("postId", Texts.T("Name the post (its id).")));
         var post = await store.PostAsync(query.PostId, ct);
         var outgoing = await store.LinksFromAsync(query.PostId, ct);
         var incoming = await store.LinksToPostAsync(query.PostId, ct);

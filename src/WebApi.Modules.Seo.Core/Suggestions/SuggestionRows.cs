@@ -15,8 +15,8 @@ public sealed class StoredSuggestions : EntityBase<int>, ITenantOwned
 
     public StoredSuggestions(int postId, string culture, string language)
     {
-        if (postId <= 0) throw new DomainException("A post id is a positive number.");
-        if (string.IsNullOrWhiteSpace(culture) || culture.Trim().Length > CultureMaxLength) throw new DomainException("Suggestions are for one language of a post.");
+        if (postId <= 0) throw new DomainException(Texts.T("A post id is a positive number."));
+        if (string.IsNullOrWhiteSpace(culture) || culture.Trim().Length > CultureMaxLength) throw new DomainException(Texts.T("Suggestions are for one language of a post."));
         PostId = postId;
         Culture = culture.Trim().ToLowerInvariant();
         Language = string.IsNullOrWhiteSpace(language) ? "en" : language.Trim().ToLowerInvariant()[..Math.Min(language.Trim().Length, LanguageMaxLength)];
@@ -63,9 +63,9 @@ public sealed class DismissedSuggestion : EntityBase<int>, ITenantOwned
 
     public DismissedSuggestion(int postId, string key, string by, DateTimeOffset at)
     {
-        if (postId <= 0) throw new DomainException("A post id is a positive number.");
-        if (string.IsNullOrWhiteSpace(key) || key.Length > KeyMaxLength) throw new DomainException($"Name the concept or the name to dismiss (at most {KeyMaxLength} characters).");
-        if (string.IsNullOrWhiteSpace(by)) throw new DomainException("A dismissal needs who dismissed it.");
+        if (postId <= 0) throw new DomainException(Texts.T("A post id is a positive number."));
+        if (string.IsNullOrWhiteSpace(key) || key.Length > KeyMaxLength) throw new DomainException(Texts.T("Name the concept or the name to dismiss (at most {0} characters).", KeyMaxLength));
+        if (string.IsNullOrWhiteSpace(by)) throw new DomainException(Texts.T("A dismissal needs who dismissed it."));
         PostId = postId;
         Key = key;
         DismissedBy = by;

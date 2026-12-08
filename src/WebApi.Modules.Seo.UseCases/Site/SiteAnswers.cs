@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Seo.Core;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.Seo.Core.Site;
@@ -89,14 +90,14 @@ public sealed class SiteAnswerHandlers(PolicyReader reader, SiteIndexing indexin
         var page = PolicyText.Key(query.Page);
         var language = PolicyText.Language(query.Language);
         if (page is null || !SitePageKinds.All.Contains(page))
-            return Result<SiteHeadDto>.Invalid(new ValidationError($"page is one of {string.Join(", ", SitePageKinds.All)}."));
+            return Result<SiteHeadDto>.Invalid(new ValidationError(Texts.T("page is one of {0}.", string.Join(", ", SitePageKinds.All))));
         if (language is null || !PolicyText.LanguagePattern().IsMatch(language))
-            return Result<SiteHeadDto>.Invalid(new ValidationError("language is the page's language (like 'en' or 'ar')."));
-        if (query.PageNumber < 1) return Result<SiteHeadDto>.Invalid(new ValidationError("pageNumber starts at 1."));
+            return Result<SiteHeadDto>.Invalid(new ValidationError(Texts.T("language is the page's language (like 'en' or 'ar').")));
+        if (query.PageNumber < 1) return Result<SiteHeadDto>.Invalid(new ValidationError(Texts.T("pageNumber starts at 1.")));
         if (page != SitePageKinds.Home && string.IsNullOrWhiteSpace(query.Name))
-            return Result<SiteHeadDto>.Invalid(new ValidationError("A section or tag page needs its name in the language (name)."));
+            return Result<SiteHeadDto>.Invalid(new ValidationError(Texts.T("A section or tag page needs its name in the language (name).")));
         if (query.Name is { Length: > 500 } || query.Description is { Length: > 2000 })
-            return Result<SiteHeadDto>.Invalid(new ValidationError("name is at most 500 characters, description 2000."));
+            return Result<SiteHeadDto>.Invalid(new ValidationError(Texts.T("name is at most 500 characters, description 2000.")));
 
         var current = await reader.CurrentAsync(ct);
         var policy = current.Policy;
