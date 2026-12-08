@@ -19,7 +19,7 @@
     <ArdalisResultVersion>10.1.0</ArdalisResultVersion>
     <MediatorVersion>3.0.2</MediatorVersion>
     <!-- DynamicFields' displays rendered to HTML (the checks render the post themselves), from the soft-square-net feed. -->
-    <DynamicFieldsRenderingVersion>1.0.0-preview.6</DynamicFieldsRenderingVersion>
+    <DynamicFieldsRenderingVersion>1.0.0-preview.10</DynamicFieldsRenderingVersion>
     <!--
       Keyword links (this repo's Seo.Linking, as published): the module and Seo.Linking.Rendering take the package, so
       Seo.Linking.Rendering's package depends on a published Seo.Linking and the module ships the same assembly Content
