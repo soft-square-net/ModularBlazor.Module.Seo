@@ -1,3 +1,5 @@
+using soft.square.net.WebApi.Contracts.Providers;
+using soft.square.net.WebApi.Modules.Seo.Core;
 using soft.square.net.WebApi.Contracts.Publishing;
 
 namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
@@ -25,8 +27,9 @@ public sealed class CheckPostHandler(PostChecker checker) : ICommandHandler<Chec
 /// finding of every language; a rule at <c>blocks</c> stops publishing until it is fixed, or the desk overrides it
 /// (<c>content.publish-override</c>, Content's).
 /// <para>
-/// When the post can't be read or rendered (Content or DynamicFields down, no field), it throws: the platform then
-/// reports the check as not answering, and publishing waits (or is overridden), never goes through unchecked.
+/// When the post can't be read or rendered (Content or DynamicFields down, no field), it throws a
+/// <see cref="ProviderProblemException"/> saying why, in the caller's language: the platform then reports the check as
+/// not answering with that reason, and publishing waits (or is overridden), never goes through unchecked.
 /// </para>
 /// </summary>
 public sealed class SeoPublishCheck(PostChecker checker) : IPublishCheck
@@ -44,8 +47,8 @@ public sealed class SeoPublishCheck(PostChecker checker) : IPublishCheck
             return PublishCheckResult.Pass;
         }
         if (!results.IsSuccess)
-            throw new InvalidOperationException(
-                $"The SEO check could not check post {request.PostId}: {string.Join("; ", results.Errors)}");
+            throw new ProviderProblemException(SeoCheckProblems.Reason(results.Errors),
+                new InvalidOperationException($"The SEO check could not check post {request.PostId}: {string.Join("; ", results.Errors)}"));
 
         return new PublishCheckResult([.. results.Value.SelectMany(r => r.Findings).Select(f =>
             new PublishFinding(f.Rule, f.Level == SeoLevel.Blocks ? PublishCheckLevel.Blocks : PublishCheckLevel.Warning, f.Message)
@@ -53,5 +56,33 @@ public sealed class SeoPublishCheck(PostChecker checker) : IPublishCheck
                 Fix = f.Fix,
                 Where = new PublishFindingWhere(f.Where.Content, f.Where.Property, f.Where.Culture)
             })]);
+    }
+}
+
+/// <summary>
+/// Why the SEO check could not run, as the desk reads it (<see cref="Texts"/>: English is the key, Arabic in
+/// <c>i18n/ar.json</c>). No hosts, URLs or exception text: the details are in the server log.
+/// </summary>
+public static class SeoCheckProblems
+{
+    public const string ContentDown = "Content could not be reached to read the post.";
+    public const string DynamicFieldsDown = "DynamicFields could not be reached to render the post.";
+    public const string NoField = "DynamicFields has no field to render the post with.";
+    public const string Unknown = "The SEO check could not read or render the post.";
+
+    /// <summary>Every text this class names (the i18n test checks each has its Arabic).</summary>
+    public static IReadOnlyList<string> All { get; } = [ContentDown, DynamicFieldsDown, NoField, Unknown];
+
+    private const string NoFieldPrefix = "DynamicFields gave no field ";
+
+    /// <summary>The check API's error when DynamicFields has no field for the post (names the field, for support).</summary>
+    public static string NoFieldDetail(string field, int version) => $"{NoFieldPrefix}{field} version {version} to render the post with.";
+
+    /// <summary>The reason for the desk: the known problems in the caller's language, otherwise a general one.</summary>
+    public static string Reason(IEnumerable<string> errors)
+    {
+        var known = errors.Select(e => e.StartsWith(NoFieldPrefix, StringComparison.Ordinal) ? NoField : e)
+            .Where(e => All.Contains(e)).Distinct().Select(Texts.T).ToList();
+        return known.Count > 0 ? string.Join(" ", known) : Texts.T(Unknown);
     }
 }
