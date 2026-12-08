@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Seo.Core;
 using System.Globalization;
 using soft.square.net.Seo.Linking.Rendering;
 using soft.square.net.WebApi.Modules.Seo.Core.LinkGraph;
@@ -116,9 +117,9 @@ public sealed class GetRelatedPostsHandler(IndexedRelatedPosts related) : IQuery
     {
         var q = request.Query;
         if (q.Limit is < 1 or > RelatedPostsQuery.MaxLimit)
-            return Result<IReadOnlyList<RelatedPost>>.Invalid(new ValidationError("limit", $"Ask for 1 to {RelatedPostsQuery.MaxLimit} posts."));
+            return Result<IReadOnlyList<RelatedPost>>.Invalid(new ValidationError("limit", Texts.T("Ask for 1 to {0} posts.", RelatedPostsQuery.MaxLimit)));
         if (q.Concepts.Count > IndexedRelatedPosts.MaxIds || q.Pinned.Count > IndexedRelatedPosts.MaxIds || q.Hidden.Count > IndexedRelatedPosts.MaxIds)
-            return Result<IReadOnlyList<RelatedPost>>.Invalid(new ValidationError("concept", $"Name at most {IndexedRelatedPosts.MaxIds} concepts, pinned and hidden posts each."));
+            return Result<IReadOnlyList<RelatedPost>>.Invalid(new ValidationError("concept", Texts.T("Name at most {0} concepts, pinned and hidden posts each.", IndexedRelatedPosts.MaxIds)));
         return Result<IReadOnlyList<RelatedPost>>.Success(await related.RelatedAsync(q, ct));
     }
 }

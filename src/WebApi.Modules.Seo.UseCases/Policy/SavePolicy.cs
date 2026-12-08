@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Seo.Core;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate.Specifications;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
@@ -22,13 +23,13 @@ public sealed class SavePolicyHandler(IRepository<SeoPolicy> policies, IRuleCata
 {
     public async ValueTask<Result<PolicyDto>> Handle(SavePolicyCommand command, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 } me) return Result<PolicyDto>.Unauthorized("Sign in first.");
-        if (command.Policy is null) return Result<PolicyDto>.Invalid(new ValidationError("Send the policy."));
+        if (access.UserId is not { Length: > 0 } me) return Result<PolicyDto>.Unauthorized(Texts.T("Sign in first."));
+        if (command.Policy is null) return Result<PolicyDto>.Invalid(new ValidationError(Texts.T("Send the policy.")));
 
         var (_, problems) = PolicyValidation.Normalize(command.Policy, catalog.Find);
         if (problems.Count > 0) return Result<PolicyDto>.Invalid([.. problems.Select(p => new ValidationError(p))]);
         if (PolicyText.Text(command.Comment) is { Length: > SeoPolicy.CommentMaxLength })
-            return Result<PolicyDto>.Invalid(new ValidationError($"The comment is at most {SeoPolicy.CommentMaxLength} characters."));
+            return Result<PolicyDto>.Invalid(new ValidationError(Texts.T("The comment is at most {0} characters.", SeoPolicy.CommentMaxLength)));
 
         var now = clock.GetUtcNow();
         var policy = await policies.FirstOrDefaultAsync(new CurrentPolicySpec(), ct);

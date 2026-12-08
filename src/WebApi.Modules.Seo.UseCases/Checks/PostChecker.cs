@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Seo.Core;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
@@ -79,7 +80,7 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
     {
         if (Invalid(postId, culture) is { } invalid) return invalid;
         if (DisplaysOf(displays) is not { } which)
-            return Result<CheckResultDto>.Invalid(new ValidationError(nameof(displays), "displays is published (the default) or draft."));
+            return Result<CheckResultDto>.Invalid(new ValidationError(nameof(displays), Texts.T("displays is published (the default) or draft.")));
         var read = await ReadAsync(postId, ct);
         if (!read.IsSuccess) return read.Map(_ => default(CheckResultDto)!);
         return await CheckAsync(read.Value, version, culture, which == Draft, ct);
@@ -112,10 +113,10 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
     private static Result<CheckResultDto>? Invalid(string? postId, string? culture)
     {
         if (string.IsNullOrWhiteSpace(postId) || postId.Length > MaxPostIdLength || postId.Any(char.IsControl))
-            return Result<CheckResultDto>.Invalid(new ValidationError(nameof(postId), "Name the post to check (its id)."));
+            return Result<CheckResultDto>.Invalid(new ValidationError(nameof(postId), Texts.T("Name the post to check (its id).")));
         if (culture is not null && (culture.Trim().Length is 0 or > MaxCultureLength
                                     || !culture.Trim().All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '-')))
-            return Result<CheckResultDto>.Invalid(new ValidationError(nameof(culture), "The culture is a language tag such as ar, en or en-GB."));
+            return Result<CheckResultDto>.Invalid(new ValidationError(nameof(culture), Texts.T("The culture is a language tag such as ar, en or en-GB.")));
         return null;
     }
 
@@ -133,16 +134,16 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
         {
             PostReadStatus.Found when post is not null => post,
             PostReadStatus.Unavailable => Result<SourcePost>.Unavailable(SeoCheckProblems.ContentDown),
-            _ => Result<SourcePost>.NotFound($"Post {postId} was not found.")
+            _ => Result<SourcePost>.NotFound(Texts.T("Post {0} was not found.", postId))
         };
     }
 
     private async Task<Result<CheckResultDto>> CheckAsync(SourcePost post, int? version, string? culture, bool drafts, CancellationToken ct)
     {
         if (post.Document.SchemaId == SourceDocument.LegacySchemaId)
-            return Result<CheckResultDto>.Invalid(new ValidationError("PostKind", "This post has no kind of DynamicFields to render it with; give it one first."));
+            return Result<CheckResultDto>.Invalid(new ValidationError("PostKind", Texts.T("This post has no kind of DynamicFields to render it with; give it one first.")));
         if (PostLanguage.Of(post, culture) is not { } language)
-            return Result<CheckResultDto>.Invalid(new ValidationError(nameof(culture), $"The post has no {culture} translation: that language has no page to check."));
+            return Result<CheckResultDto>.Invalid(new ValidationError(nameof(culture), Texts.T("The post has no {0} translation: that language has no page to check.", culture)));
 
         var policy = await policies.CurrentAsync(ct);
         var arabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
@@ -299,9 +300,9 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
         if (!read.IsSuccess) return read.Map(_ => default(PostText)!);
         var post = read.Value;
         if (post.Document.SchemaId == SourceDocument.LegacySchemaId)
-            return Result<PostText>.Invalid(new ValidationError("PostKind", "This post has no kind of DynamicFields to read it with; give it one first."));
+            return Result<PostText>.Invalid(new ValidationError("PostKind", Texts.T("This post has no kind of DynamicFields to read it with; give it one first.")));
         if (PostLanguage.Of(post, culture) is not { } language)
-            return Result<PostText>.Invalid(new ValidationError(nameof(culture), $"The post has no {culture} translation."));
+            return Result<PostText>.Invalid(new ValidationError(nameof(culture), Texts.T("The post has no {0} translation.", culture)));
 
         var loaded = await CatalogAsync(post, language, false, ct);
         if (!loaded.IsSuccess) return loaded.Map(_ => default(PostText)!);

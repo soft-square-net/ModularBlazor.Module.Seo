@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -54,6 +55,12 @@ public sealed class CheckHost : IAsyncDisposable
         s.AddRouting();
         s.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, BearerIsEnough>("Test", _ => { });
         s.AddAuthorization();
+        // As the platform sets it (PlatformLocalization): the culture from ?culture= or Accept-Language, ar and en.
+        s.AddRequestLocalization(o =>
+        {
+            o.SetDefaultCulture("en").AddSupportedCultures("en", "ar").AddSupportedUICultures("en", "ar");
+            o.RequestCultureProviders = [new QueryStringRequestCultureProvider(), new AcceptLanguageHeaderRequestCultureProvider()];
+        });
 
         // What the platform gives the module, and the module's data, on the test database.
         var tenants = Substitute.For<ITenantContext>();
@@ -109,6 +116,7 @@ public sealed class CheckHost : IAsyncDisposable
         s.AddMediatorSourceGen();
 
         _app = builder.Build();
+        _app.UseRequestLocalization();
         _app.UseAuthentication();
         _app.UseAuthorization();
         Web.Checks.Check.Map(_app.MapGroup("/api/seo/check"));

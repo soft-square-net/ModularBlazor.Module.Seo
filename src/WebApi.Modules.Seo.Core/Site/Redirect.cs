@@ -40,13 +40,13 @@ public sealed class Redirect : AggregateRoot<int>, ITenantOwned
 
     public void Change(string? to, int status, string? note, string savedBy, DateTimeOffset now)
     {
-        if (!RedirectStatus.IsValid(status)) throw new DomainException($"A redirect answers 301, 302 or 410, not {status}.");
-        if (string.IsNullOrWhiteSpace(savedBy)) throw new DomainException("A redirect needs who saved it.");
+        if (!RedirectStatus.IsValid(status)) throw new DomainException(Texts.T("A redirect answers 301, 302 or 410, not {0}.", status));
+        if (string.IsNullOrWhiteSpace(savedBy)) throw new DomainException(Texts.T("A redirect needs who saved it."));
         var target = status == RedirectStatus.Gone ? null : RedirectPaths.To(to);
-        if (status != RedirectStatus.Gone && target is null) throw new DomainException("A 301 or 302 redirect needs where it goes.");
-        if (target is not null && RedirectPaths.SitePath(target) == From) throw new DomainException($"'{From}' can not redirect to itself.");
+        if (status != RedirectStatus.Gone && target is null) throw new DomainException(Texts.T("A 301 or 302 redirect needs where it goes."));
+        if (target is not null && RedirectPaths.SitePath(target) == From) throw new DomainException(Texts.T("'{0}' can not redirect to itself.", From));
         var text = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
-        if (text is { Length: > NoteMaxLength }) throw new DomainException($"A redirect's note is at most {NoteMaxLength} characters.");
+        if (text is { Length: > NoteMaxLength }) throw new DomainException(Texts.T("A redirect's note is at most {0} characters.", NoteMaxLength));
         To = target;
         Status = status;
         Note = text;
@@ -79,15 +79,15 @@ public static class RedirectPaths
         var text = address?.Trim() ?? "";
         if (Uri.TryCreate(text, UriKind.Absolute, out var absolute) && absolute.Scheme is "http" or "https") text = absolute.PathAndQuery;
         if (!text.StartsWith('/') || text.StartsWith("//", StringComparison.Ordinal) || text.Contains('#') || text.Any(char.IsControl))
-            throw new DomainException($"'{address}' is not an address on the site (a path like /old-section, with its query if it has one).");
+            throw new DomainException(Texts.T("'{0}' is not an address on the site (a path like /old-section, with its query if it has one).", address));
         var q = text.IndexOf('?');
         var (path, query) = q < 0 ? (text, "") : (text[..q], text[q..]);
         try { path = Uri.UnescapeDataString(path); } catch (UriFormatException) { }
         path = "/" + path.Trim().Trim('/');
-        if (path == "/" && query.Length is 0 or 1) throw new DomainException("The site's root can not be redirected: it goes to the default language's home.");
+        if (path == "/" && query.Length is 0 or 1) throw new DomainException(Texts.T("The site's root can not be redirected: it goes to the default language's home."));
         var result = query.Length <= 1 ? path : path + query;
-        if (result.Length > Redirect.FromMaxLength) throw new DomainException($"An old address is at most {Redirect.FromMaxLength} characters.");
-        if (result.Any(char.IsWhiteSpace)) throw new DomainException($"'{address}' holds a space; write it as %20.");
+        if (result.Length > Redirect.FromMaxLength) throw new DomainException(Texts.T("An old address is at most {0} characters.", Redirect.FromMaxLength));
+        if (result.Any(char.IsWhiteSpace)) throw new DomainException(Texts.T("'{0}' holds a space; write it as %20.", address));
         return result;
     }
 
@@ -99,10 +99,10 @@ public static class RedirectPaths
     {
         var text = address?.Trim();
         if (string.IsNullOrEmpty(text)) return null;
-        if (text.Length > Redirect.ToMaxLength) throw new DomainException($"A new address is at most {Redirect.ToMaxLength} characters.");
+        if (text.Length > Redirect.ToMaxLength) throw new DomainException(Texts.T("A new address is at most {0} characters.", Redirect.ToMaxLength));
         if (Uri.TryCreate(text, UriKind.Absolute, out var absolute) && absolute.Scheme is "http" or "https") return text;
         if (!text.StartsWith('/') || text.StartsWith("//", StringComparison.Ordinal) || text.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
-            throw new DomainException($"'{address}' is neither a path on the site (/new-section) nor an http(s) address.");
+            throw new DomainException(Texts.T("'{0}' is neither a path on the site (/new-section) nor an http(s) address.", address));
         // A path is written like an old address (decoded, no trailing '/'), so chains are found; the root stays '/'.
         return text.Split('?')[0].Trim('/').Length == 0 && !text.Contains('?') ? "/" : From(text);
     }

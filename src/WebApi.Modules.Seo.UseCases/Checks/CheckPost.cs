@@ -1,3 +1,4 @@
+using System.Globalization;
 using soft.square.net.WebApi.Contracts.Providers;
 using soft.square.net.WebApi.Modules.Seo.Core;
 using soft.square.net.WebApi.Contracts.Publishing;
@@ -74,9 +75,23 @@ public static class SeoCheckProblems
     public static IReadOnlyList<string> All { get; } = [ContentDown, DynamicFieldsDown, NoField, Unknown];
 
     private const string NoFieldPrefix = "DynamicFields gave no field ";
+    private const string NoFieldSuffix = " to render the post with.";
+    internal const string NoFieldDetailText = "DynamicFields gave no field {0} version {1} to render the post with.";
 
     /// <summary>The check API's error when DynamicFields has no field for the post (names the field, for support).</summary>
-    public static string NoFieldDetail(string field, int version) => $"{NoFieldPrefix}{field} version {version} to render the post with.";
+    public static string NoFieldDetail(string field, int version) => string.Format(CultureInfo.InvariantCulture, NoFieldDetailText, field, version);
+
+    /// <summary>
+    /// One of the check's errors in the caller's language, for the API's problem details. The errors stay English in the
+    /// <see cref="Result"/> (so <see cref="Reason"/> can tell them apart); the missing field keeps its name and version.
+    /// </summary>
+    public static string Localize(string error)
+    {
+        if (error.StartsWith(NoFieldPrefix, StringComparison.Ordinal) && error.EndsWith(NoFieldSuffix, StringComparison.Ordinal)
+            && error[NoFieldPrefix.Length..^NoFieldSuffix.Length].Split(" version ") is [var field, var version])
+            return Texts.T(NoFieldDetailText, field, version);
+        return Texts.T(error);
+    }
 
     /// <summary>The reason for the desk: the known problems in the caller's language, otherwise a general one.</summary>
     public static string Reason(IEnumerable<string> errors)

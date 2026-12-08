@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Seo.Core;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,7 +61,7 @@ public sealed class KeywordSuggestionService(PostChecker checker, SuggestionInpu
         var text = read.Value;
         var id = int.Parse(text.PostId, NumberStyles.None, CultureInfo.InvariantCulture);
         if (onRequest && !await MayEditAsync(postId, ct))
-            return Result<PostSuggestionsDto>.Forbidden("Asking for more suggestions needs the right to edit the post.");
+            return Result<PostSuggestionsDto>.Forbidden(Texts.T("Asking for more suggestions needs the right to edit the post."));
         inputs.Keep(text);
 
         var language = SuggestionWords.Language;
@@ -95,9 +96,9 @@ public sealed class KeywordSuggestionService(PostChecker checker, SuggestionInpu
     /// <summary>Dismisses a concept (by id) or a new name on a post; dismissing twice is the same as once.</summary>
     public async Task<Result<DismissedDto>> DismissAsync(string postId, string? conceptId, string? name, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 } me) return Result<DismissedDto>.Unauthorized("Sign in first.");
+        if (access.UserId is not { Length: > 0 } me) return Result<DismissedDto>.Unauthorized(Texts.T("Sign in first."));
         if (KeyOf(conceptId, name) is not { } key)
-            return Result<DismissedDto>.Invalid(new ValidationError("conceptId", $"Name the concept (its id) or the new name (at most {DismissedSuggestion.KeyMaxLength - 5} characters) to dismiss."));
+            return Result<DismissedDto>.Invalid(new ValidationError("conceptId", Texts.T("Name the concept (its id) or the new name (at most {0} characters) to dismiss.", DismissedSuggestion.KeyMaxLength - 5)));
         var editable = await EditableAsync(postId, ct);
         if (!editable.IsSuccess) return editable.Map(_ => default(DismissedDto)!);
         var id = editable.Value;
@@ -115,14 +116,14 @@ public sealed class KeywordSuggestionService(PostChecker checker, SuggestionInpu
     /// <summary>Undoes a dismissal: the suggestion may come back.</summary>
     public async Task<Result> RestoreAsync(string postId, string? conceptId, string? name, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 }) return Result.Unauthorized("Sign in first.");
+        if (access.UserId is not { Length: > 0 }) return Result.Unauthorized(Texts.T("Sign in first."));
         if (KeyOf(conceptId, name) is not { } key)
-            return Result.Invalid(new ValidationError("conceptId", "Name the concept (its id) or the new name to suggest again."));
+            return Result.Invalid(new ValidationError("conceptId", Texts.T("Name the concept (its id) or the new name to suggest again.")));
         var editable = await EditableAsync(postId, ct);
         if (!editable.IsSuccess) return Plain(editable);
         var id = editable.Value;
         if ((await store.DismissedAsync(id, ct)).FirstOrDefault(d => d.Key == key) is not { } existing)
-            return Result.NotFound("That suggestion is not dismissed on this post.");
+            return Result.NotFound(Texts.T("That suggestion is not dismissed on this post."));
         store.Remove(existing);
         await store.SaveAsync(ct);
         return Result.Success();
@@ -194,7 +195,7 @@ public sealed class KeywordSuggestionService(PostChecker checker, SuggestionInpu
     {
         var read = await checker.ReadPostAsync(postId, ct);
         if (!read.IsSuccess) return read.Map(p => p.Id);
-        if (!read.Value.CallerMayEdit) return Result<int>.Forbidden("Dismissing a suggestion needs the right to edit the post.");
+        if (!read.Value.CallerMayEdit) return Result<int>.Forbidden(Texts.T("Dismissing a suggestion needs the right to edit the post."));
         return read.Value.Id;
     }
 

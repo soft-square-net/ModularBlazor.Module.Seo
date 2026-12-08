@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Seo.Core;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
@@ -32,7 +33,7 @@ public sealed class ListPolicyVersionsHandler(IPolicyHistory history, IOptions<S
     {
         var max = options.Value.MaxPageSize;
         if (query.Page < 1 || query.PageSize < 1 || query.PageSize > max)
-            return Result<PolicyVersionPage>.Invalid(new ValidationError($"page starts at 1, pageSize is between 1 and {max}."));
+            return Result<PolicyVersionPage>.Invalid(new ValidationError(Texts.T("page starts at 1, pageSize is between 1 and {0}.", max)));
         return await history.ListAsync(query.Page, query.PageSize, ct);
     }
 }
@@ -46,7 +47,7 @@ public sealed class GetPolicyVersionHandler(IPolicyHistory history, IRuleCatalog
     {
         var found = query.Version > 0 ? await history.GetAsync(query.Version, ct) : null;
         return found is null
-            ? Result<PolicyDto>.NotFound($"The policy has no version {query.Version}.")
+            ? Result<PolicyDto>.NotFound(Texts.T("The policy has no version {0}.", query.Version))
             : PolicyDto.From(found, catalog);
     }
 }
@@ -64,9 +65,9 @@ public sealed class ResolvePolicyHandler(PolicyReader reader, IRuleCatalog catal
         var kind = PolicyText.Key(query.PostKind);
         var language = PolicyText.Language(query.Language);
         if (kind is not null && !PolicyText.KeyPattern().IsMatch(kind))
-            return Result<ResolvedPolicyDto>.Invalid(new ValidationError($"'{query.PostKind}' is not a post kind key (like 'post.news')."));
+            return Result<ResolvedPolicyDto>.Invalid(new ValidationError(Texts.T("'{0}' is not a post kind key (like 'post.news').", query.PostKind)));
         if (language is not null && !PolicyText.LanguagePattern().IsMatch(language))
-            return Result<ResolvedPolicyDto>.Invalid(new ValidationError($"'{query.Language}' is not a language (like 'en' or 'ar')."));
+            return Result<ResolvedPolicyDto>.Invalid(new ValidationError(Texts.T("'{0}' is not a language (like 'en' or 'ar').", query.Language)));
 
         var current = await reader.CurrentAsync(ct);
         var rules = PolicyResolver.Resolve(current.Policy, catalog.Rules, kind, language);

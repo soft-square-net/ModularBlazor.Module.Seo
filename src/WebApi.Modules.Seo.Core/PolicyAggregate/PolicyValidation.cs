@@ -52,19 +52,19 @@ public static class PolicyValidation
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
         var input = policy.Rules ?? [];
-        if (input.Count > MaxRules) problems.Add($"A policy sets at most {MaxRules} rules.");
+        if (input.Count > MaxRules) problems.Add(Texts.T("A policy sets at most {0} rules.", MaxRules));
         foreach (var setting in input)
         {
             if (setting is null) continue;
             var key = PolicyText.Key(setting.Rule);
             if (key is null || key.Length > KeyMaxLength || !PolicyText.KeyPattern().IsMatch(key))
             {
-                problems.Add($"'{setting.Rule}' is not a rule key (lower-case words joined by '-' or '.').");
+                problems.Add(Texts.T("'{0}' is not a rule key (lower-case words joined by '-' or '.').", setting.Rule));
                 continue;
             }
             if (!seen.Add(key))
             {
-                problems.Add($"The rule '{key}' is set twice.");
+                problems.Add(Texts.T("The rule '{0}' is set twice.", key));
                 continue;
             }
             var definition = findRule(key);
@@ -80,12 +80,12 @@ public static class PolicyValidation
             var lang = PolicyText.Language(language);
             if (lang is null || !PolicyText.LanguagePattern().IsMatch(lang))
             {
-                problems.Add($"'{language}' is not a language (like 'en' or 'ar').");
+                problems.Add(Texts.T("'{0}' is not a language (like 'en' or 'ar').", language));
                 continue;
             }
             if (profiles.ContainsKey(lang))
             {
-                problems.Add($"The profile in '{lang}' is set twice.");
+                problems.Add(Texts.T("The profile in '{0}' is set twice.", lang));
                 continue;
             }
             if (profile is null) continue;
@@ -109,7 +109,7 @@ public static class PolicyValidation
         {
             var group = PolicyText.Key(key);
             if (group is null || !CrawlerGroups.All.Contains(group))
-                problems.Add($"Crawlers: '{key}' is not a crawler group ({string.Join(", ", CrawlerGroups.All)}).");
+                problems.Add(Texts.T("Crawlers: '{0}' is not a crawler group ({1}).", key, string.Join(", ", CrawlerGroups.All)));
             else groups[group] = allowed;
         }
 
@@ -118,11 +118,11 @@ public static class PolicyValidation
         {
             var token = PolicyText.Text(key);
             if (token is null || !PolicyText.UserAgentPattern().IsMatch(token))
-                problems.Add($"Crawlers: '{key}' is not a crawler's user-agent token (letters, digits, '-', '_' and '.', like GPTBot).");
-            else if (crawlers.ContainsKey(token)) problems.Add($"Crawlers: '{token}' is set twice.");
+                problems.Add(Texts.T("Crawlers: '{0}' is not a crawler's user-agent token (letters, digits, '-', '_' and '.', like GPTBot).", key));
+            else if (crawlers.ContainsKey(token)) problems.Add(Texts.T("Crawlers: '{0}' is set twice.", token));
             else crawlers[CrawlerCatalog.Find(token)?.UserAgent ?? token] = allowed;
         }
-        if (crawlers.Count > SiteSettings.MaxCrawlers) problems.Add($"Crawlers: at most {SiteSettings.MaxCrawlers} crawlers can be set one by one.");
+        if (crawlers.Count > SiteSettings.MaxCrawlers) problems.Add(Texts.T("Crawlers: at most {0} crawlers can be set one by one.", SiteSettings.MaxCrawlers));
 
         var paths = new List<string>();
         foreach (var value in site.Disallow ?? [])
@@ -131,10 +131,10 @@ public static class PolicyValidation
             if (path is null) continue;
             if (!path.StartsWith('/')) path = "/" + path;
             if (path.Length > SiteSettings.PathMaxLength || path.StartsWith("//", StringComparison.Ordinal) || path.Any(c => c is '#' or '\\' ||char.IsWhiteSpace(c) || char.IsControl(c)))
-                problems.Add($"Crawlers: '{value}' is not a path on the site to keep crawlers out of (like /search).");
+                problems.Add(Texts.T("Crawlers: '{0}' is not a path on the site to keep crawlers out of (like /search).", value));
             else if (!paths.Contains(path, StringComparer.Ordinal)) paths.Add(path);
         }
-        if (paths.Count > SiteSettings.MaxDisallow) problems.Add($"Crawlers: at most {SiteSettings.MaxDisallow} paths can be kept out.");
+        if (paths.Count > SiteSettings.MaxDisallow) problems.Add(Texts.T("Crawlers: at most {0} paths can be kept out.", SiteSettings.MaxDisallow));
 
         var lines = new List<string>();
         foreach (var value in site.RobotsLines ?? [])
@@ -142,10 +142,10 @@ public static class PolicyValidation
             var line = value?.Trim();
             if (string.IsNullOrEmpty(line)) continue;
             if (line.Length > SiteSettings.LineMaxLength || line.Any(char.IsControl))
-                problems.Add($"robots.txt: the line '{Short(line)}' is longer than {SiteSettings.LineMaxLength} characters or holds a control character.");
+                problems.Add(Texts.T("robots.txt: the line '{0}' is longer than {1} characters or holds a control character.", Short(line), SiteSettings.LineMaxLength));
             else lines.Add(line);
         }
-        if (lines.Count > SiteSettings.MaxRobotsLines) problems.Add($"robots.txt: at most {SiteSettings.MaxRobotsLines} extra lines.");
+        if (lines.Count > SiteSettings.MaxRobotsLines) problems.Add(Texts.T("robots.txt: at most {0} extra lines.", SiteSettings.MaxRobotsLines));
 
         var leaveOut = new List<string>();
         foreach (var value in site.SitemapLeaveOut ?? [])
@@ -155,13 +155,13 @@ public static class PolicyValidation
             path = "/" + path.Trim('/');
             if (path == "/" || path.Length > SiteSettings.PathMaxLength || path.Contains("//", StringComparison.Ordinal)
                 || path.Any(c => c is '#' or '?' or '*' or '$' or '\\' || char.IsWhiteSpace(c) || char.IsControl(c)))
-                problems.Add($"Sitemaps: '{value}' is not an address prefix to leave out of the sitemaps (like /opinion).");
+                problems.Add(Texts.T("Sitemaps: '{0}' is not an address prefix to leave out of the sitemaps (like /opinion).", value));
             else if (!leaveOut.Contains(path, StringComparer.Ordinal)) leaveOut.Add(path);
         }
-        if (leaveOut.Count > SiteSettings.MaxSitemapLeaveOut) problems.Add($"Sitemaps: at most {SiteSettings.MaxSitemapLeaveOut} prefixes can be left out.");
+        if (leaveOut.Count > SiteSettings.MaxSitemapLeaveOut) problems.Add(Texts.T("Sitemaps: at most {0} prefixes can be left out.", SiteSettings.MaxSitemapLeaveOut));
 
         if (site.ThinTagThreshold is < 0 or > SiteSettings.MaxThinTagThreshold)
-            problems.Add($"Tag pages: the thin-tag threshold is {site.ThinTagThreshold}; it must be between 0 and {SiteSettings.MaxThinTagThreshold}.");
+            problems.Add(Texts.T("Tag pages: the thin-tag threshold is {0}; it must be between 0 and {1}.", site.ThinTagThreshold, SiteSettings.MaxThinTagThreshold));
 
         return new SiteSettings(groups.Count == 0 ? null : groups, crawlers.Count == 0 ? null : crawlers, paths.Count == 0 ? null : paths,
             lines.Count == 0 ? null : lines, site.ThinTagThreshold, site.LlmsTxt, leaveOut.Count == 0 ? null : leaveOut);
@@ -173,7 +173,7 @@ public static class PolicyValidation
         if (publication is null) return null;
         var host = PolicyText.Key(publication.PrimaryHost);
         if (host is not null && !PolicyText.HostPattern().IsMatch(host))
-            problems.Add($"The primary host '{publication.PrimaryHost}' is not a host name (like www.example.com, without https://).");
+            problems.Add(Texts.T("The primary host '{0}' is not a host name (like www.example.com, without https://).", publication.PrimaryHost));
         return new PublicationSettings(publication.Amp, host);
     }
 
@@ -184,12 +184,12 @@ public static class PolicyValidation
     {
         if (linking is null) return null;
         if (linking.MaxLinks is < 0 or > LinkingSettings.MaxLinksLimit)
-            problems.Add($"Keyword links: links per post is {linking.MaxLinks}; it must be between 0 and {LinkingSettings.MaxLinksLimit}.");
+            problems.Add(Texts.T("Keyword links: links per post is {0}; it must be between 0 and {1}.", linking.MaxLinks, LinkingSettings.MaxLinksLimit));
 
         var rel = new List<string>();
         foreach (var word in (linking.Rel ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(w => w.ToLowerInvariant()))
         {
-            if (!LinkingSettings.RelValues.Contains(word)) problems.Add($"Keyword links: '{word}' is not a rel value ({string.Join(", ", LinkingSettings.RelValues)}).");
+            if (!LinkingSettings.RelValues.Contains(word)) problems.Add(Texts.T("Keyword links: '{0}' is not a rel value ({1}).", word, string.Join(", ", LinkingSettings.RelValues)));
             else if (!rel.Contains(word)) rel.Add(word);
         }
 
@@ -198,17 +198,17 @@ public static class PolicyValidation
         {
             prefix = "/" + text.Trim('/');
             if (prefix == "/")
-                problems.Add("Keyword links: the tag prefix can not be the site's root (tag pages would take posts' addresses); use a path like /tag.");
+                problems.Add(Texts.T("Keyword links: the tag prefix can not be the site's root (tag pages would take posts' addresses); use a path like /tag."));
             else if (prefix.Length > LinkingSettings.TagPrefixMaxLength || !IsSitePath(prefix) || prefix.Contains("//", StringComparison.Ordinal)
                 || prefix.IndexOfAny(['?', '#', ' ', '\\']) >= 0)
-                problems.Add($"Keyword links: the tag prefix '{linking.TagPrefix}' is not a path on the site (like /tag).");
+                problems.Add(Texts.T("Keyword links: the tag prefix '{0}' is not a path on the site (like /tag).", linking.TagPrefix));
         }
         return new LinkingSettings(linking.Enabled, linking.MaxLinks, rel.Count == 0 ? null : string.Join(' ', rel), prefix);
     }
 
     private static void CheckLevel(SeoLevel level, string rule, List<string> problems)
     {
-        if (!Enum.IsDefined(level)) problems.Add($"The rule '{rule}' has no level off, warning or blocks.");
+        if (!Enum.IsDefined(level)) problems.Add(Texts.T("The rule '{0}' has no level off, warning or blocks.", rule));
     }
 
     private static IReadOnlyDictionary<string, int>? Limits(IReadOnlyDictionary<string, int>? limits, RuleDefinition? definition, string where,
@@ -220,11 +220,11 @@ public static class PolicyValidation
         {
             var key = name?.Trim() ?? "";
             if (definition is not null && definition.Limit(key) is null)
-                problems.Add($"The rule '{where}' has no limit '{key}' (it takes {LimitNames(definition)}).");
+                problems.Add(Texts.T("The rule '{0}' has no limit '{1}' (it takes {2}).", where, key, LimitNames(definition)));
             else if (key.Length is 0 or > KeyMaxLength)
-                problems.Add($"A limit of '{where}' has no name.");
+                problems.Add(Texts.T("A limit of '{0}' has no name.", where));
             else if (value is < 0 or > MaxLimit)
-                problems.Add($"The limit '{key}' of '{where}' is {value}; it must be between 0 and {MaxLimit}.");
+                problems.Add(Texts.T("The limit '{0}' of '{1}' is {2}; it must be between 0 and {3}.", key, where, value, MaxLimit));
             else
                 result[key] = value;
         }
@@ -232,13 +232,13 @@ public static class PolicyValidation
     }
 
     private static string LimitNames(RuleDefinition definition) =>
-        definition.Limits.Count == 0 ? "none" : string.Join(", ", definition.Limits.Select(l => l.Key));
+        definition.Limits.Count == 0 ? Texts.T("none") : string.Join(", ", definition.Limits.Select(l => l.Key));
 
     private static IReadOnlyList<RuleOverride>? Overrides(IReadOnlyList<RuleOverride>? overrides, RuleDefinition? definition, string rule,
         List<string> problems)
     {
         if (overrides is null || overrides.Count == 0) return null;
-        if (overrides.Count > MaxOverrides) problems.Add($"The rule '{rule}' has more than {MaxOverrides} overrides.");
+        if (overrides.Count > MaxOverrides) problems.Add(Texts.T("The rule '{0}' has more than {1} overrides.", rule, MaxOverrides));
         var result = new List<RuleOverride>();
         var seen = new HashSet<(string?, string?)>();
         foreach (var o in overrides)
@@ -246,26 +246,26 @@ public static class PolicyValidation
             if (o is null) continue;
             var kind = PolicyText.Key(o.PostKind);
             var lang = PolicyText.Language(o.Language);
-            var where = $"'{rule}' for {Describe(kind, lang)}";
+            var where = Texts.T("'{0}' for {1}", rule, Describe(kind, lang));
             if (kind is null && lang is null)
             {
-                problems.Add($"An override of '{rule}' names neither a post kind nor a language.");
+                problems.Add(Texts.T("An override of '{0}' names neither a post kind nor a language.", rule));
                 continue;
             }
             if (kind is not null && (kind.Length > KeyMaxLength || !PolicyText.KeyPattern().IsMatch(kind)))
-                problems.Add($"'{o.PostKind}' is not a post kind key (like 'post.news').");
+                problems.Add(Texts.T("'{0}' is not a post kind key (like 'post.news').", o.PostKind));
             if (lang is not null && !PolicyText.LanguagePattern().IsMatch(lang))
-                problems.Add($"'{o.Language}' is not a language (like 'en' or 'ar').");
+                problems.Add(Texts.T("'{0}' is not a language (like 'en' or 'ar').", o.Language));
             if (!seen.Add((kind, lang)))
             {
-                problems.Add($"The rule {where} is overridden twice.");
+                problems.Add(Texts.T("The rule {0} is overridden twice.", where));
                 continue;
             }
             if (o.Level is { } level) CheckLevel(level, rule, problems);
             var limits = Limits(o.Limits, definition, where, problems);
             if (o.Level is null && limits is null)
             {
-                problems.Add($"The override of {where} changes neither the level nor a limit.");
+                problems.Add(Texts.T("The override of {0} changes neither the level nor a limit.", where));
                 continue;
             }
             result.Add(new RuleOverride(kind, lang, o.Level, limits));
@@ -276,34 +276,34 @@ public static class PolicyValidation
     private static string Describe(string? kind, string? lang) =>
         (kind, lang) switch
         {
-            ({ } k, { } l) => $"{k} in {l}",
+            ({ } k, { } l) => Texts.T("{0} in {1}", k, l),
             ({ } k, null) => k,
-            (null, { } l) => $"language {l}",
-            _ => "every post"
+            (null, { } l) => Texts.T("language {0}", l),
+            _ => Texts.T("every post")
         };
 
     private static PublicationProfile Profile(PublicationProfile profile, string lang, List<string> problems)
     {
-        var name = Bounded(profile.Name, "name", lang, problems);
-        var alternateName = Bounded(profile.AlternateName, "alternate name", lang, problems);
-        var newsName = Bounded(profile.GoogleNewsName, "Google News name", lang, problems);
+        var name = Bounded(profile.Name, Texts.T("name"), lang, problems);
+        var alternateName = Bounded(profile.AlternateName, Texts.T("alternate name"), lang, problems);
+        var newsName = Bounded(profile.GoogleNewsName, Texts.T("Google News name"), lang, problems);
         var description = PolicyText.Text(profile.Description);
         if (description is { Length: > DescriptionMaxLength })
-            problems.Add($"The profile in '{lang}': the home page's description is longer than {DescriptionMaxLength} characters.");
+            problems.Add(Texts.T("The profile in '{0}': the home page's description is longer than {1} characters.", lang, DescriptionMaxLength));
 
         var sameAs = new List<string>();
         foreach (var link in profile.SameAs ?? [])
         {
             var url = PolicyText.Text(link);
             if (url is null) continue;
-            if (!IsAbsoluteUrl(url)) problems.Add($"The profile in '{lang}': '{url}' is not an http(s) address.");
+            if (!IsAbsoluteUrl(url)) problems.Add(Texts.T("The profile in '{0}': '{1}' is not an http(s) address.", lang, url));
             else if (!sameAs.Contains(url, StringComparer.OrdinalIgnoreCase)) sameAs.Add(url);
         }
-        if (sameAs.Count > MaxSameAs) problems.Add($"The profile in '{lang}' lists more than {MaxSameAs} profiles elsewhere.");
+        if (sameAs.Count > MaxSameAs) problems.Add(Texts.T("The profile in '{0}' lists more than {1} profiles elsewhere.", lang, MaxSameAs));
 
         var host = PolicyText.Key(profile.PrimaryHost);
         if (host is not null && !PolicyText.HostPattern().IsMatch(host))
-            problems.Add($"The profile in '{lang}': the host '{profile.PrimaryHost}' is not a host name (like ar.example.com, without https://).");
+            problems.Add(Texts.T("The profile in '{0}': the host '{1}' is not a host name (like ar.example.com, without https://).", lang, profile.PrimaryHost));
 
         var pages = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (key, value) in profile.TrustPages ?? new Dictionary<string, string>())
@@ -311,19 +311,19 @@ public static class PolicyValidation
             var url = PolicyText.Text(value);
             if (url is null) continue;
             var page = TrustPageKeys.All.FirstOrDefault(k => string.Equals(k, key?.Trim(), StringComparison.OrdinalIgnoreCase));
-            if (page is null) problems.Add($"The profile in '{lang}': '{key}' is not a trust page ({string.Join(", ", TrustPageKeys.All)}).");
-            else if (!IsAbsoluteUrl(url) && !IsSitePath(url)) problems.Add($"The profile in '{lang}': the {page} link '{url}' is neither an http(s) address nor a path on the site (/about/ethics).");
+            if (page is null) problems.Add(Texts.T("The profile in '{0}': '{1}' is not a trust page ({2}).", lang, key, string.Join(", ", TrustPageKeys.All)));
+            else if (!IsAbsoluteUrl(url) && !IsSitePath(url)) problems.Add(Texts.T("The profile in '{0}': the {1} link '{2}' is neither an http(s) address nor a path on the site (/about/ethics).", lang, page, url));
             else pages[page] = url;
         }
 
         var handle = PolicyText.Text(profile.XHandle);
         if (handle is not null)
         {
-            if (!PolicyText.XHandlePattern().IsMatch(handle)) problems.Add($"The profile in '{lang}': '{handle}' is not an X handle (like @publication).");
+            if (!PolicyText.XHandlePattern().IsMatch(handle)) problems.Add(Texts.T("The profile in '{0}': '{1}' is not an X handle (like @publication).", lang, handle));
             else if (!handle.StartsWith('@')) handle = "@" + handle;
         }
 
-        return new PublicationProfile(name, alternateName, Image(profile.Logo, "logo", lang, problems), Image(profile.AmpLogo, "AMP logo", lang, problems),
+        return new PublicationProfile(name, alternateName, Image(profile.Logo, Texts.T("logo"), lang, problems), Image(profile.AmpLogo, Texts.T("AMP logo"), lang, problems),
             sameAs.Count == 0 ? null : sameAs, host, pages.Count == 0 ? null : pages, handle, newsName, description);
     }
 
@@ -332,15 +332,15 @@ public static class PolicyValidation
         var url = PolicyText.Text(image?.Url);
         if (image is null || url is null) return null;
         if (url.Length > UrlMaxLength || (!IsAbsoluteUrl(url) && !IsSitePath(url)))
-            problems.Add($"The profile in '{lang}': the {what} '{url}' is neither an http(s) address nor a path on the site.");
-        if (image.Width is < 1 || image.Height is < 1) problems.Add($"The profile in '{lang}': the {what}'s size must be positive.");
+            problems.Add(Texts.T("The profile in '{0}': the {1} '{2}' is neither an http(s) address nor a path on the site.", lang, what, url));
+        if (image.Width is < 1 || image.Height is < 1) problems.Add(Texts.T("The profile in '{0}': the {1}'s size must be positive.", lang, what));
         return new ProfileImage(PolicyText.Text(image.AssetId), url, image.Width, image.Height);
     }
 
     private static string? Bounded(string? value, string what, string lang, List<string> problems)
     {
         var text = PolicyText.Text(value);
-        if (text is { Length: > NameMaxLength }) problems.Add($"The profile in '{lang}': the {what} is longer than {NameMaxLength} characters.");
+        if (text is { Length: > NameMaxLength }) problems.Add(Texts.T("The profile in '{0}': the {1} is longer than {2} characters.", lang, what, NameMaxLength));
         return text;
     }
 

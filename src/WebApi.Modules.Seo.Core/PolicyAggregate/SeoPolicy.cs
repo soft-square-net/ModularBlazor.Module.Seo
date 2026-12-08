@@ -49,13 +49,13 @@ public sealed class SeoPolicy : AggregateRoot<int>, ITenantOwned
     public PolicyVersion Save(int basedOn, PolicyDocument policy, Func<string, RuleDefinition?> findRule, string savedBy, DateTimeOffset now,
         string? comment)
     {
-        if (string.IsNullOrWhiteSpace(savedBy)) throw new DomainException("A policy version needs who saved it.");
+        if (string.IsNullOrWhiteSpace(savedBy)) throw new DomainException(Texts.T("A policy version needs who saved it."));
         if (basedOn != Version)
-            throw new DomainException($"The policy changed since you opened it (you had version {basedOn}, it is now {Version}). Reload it and make your change again.");
+            throw new DomainException(Texts.T("The policy changed since you opened it (you had version {0}, it is now {1}). Reload it and make your change again.", basedOn, Version));
         var (normalized, problems) = PolicyValidation.Normalize(policy, findRule);
         if (problems.Count > 0) throw new DomainException(string.Join(" ", problems));
         var note = PolicyText.Text(comment);
-        if (note is { Length: > CommentMaxLength }) throw new DomainException($"The comment is at most {CommentMaxLength} characters.");
+        if (note is { Length: > CommentMaxLength }) throw new DomainException(Texts.T("The comment is at most {0} characters.", CommentMaxLength));
 
         Version++;
         Document = PolicyJson.Write(normalized);

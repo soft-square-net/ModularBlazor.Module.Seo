@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Seo.Core;
 using System.Globalization;
 using Microsoft.Extensions.Options;
 using soft.square.net.Seo.Linking;
@@ -91,11 +92,11 @@ public sealed class LinkSuggestionsHandler(ILinkGraphStore store) : IQueryHandle
     public async ValueTask<Result<IReadOnlyList<LinkSuggestionDto>>> Handle(LinkSuggestionsQuery query, CancellationToken ct)
     {
         if (query.Limit is < 1 or > LinkSuggestionsQuery.MaxLimit)
-            return Result<IReadOnlyList<LinkSuggestionDto>>.Invalid(new ValidationError("limit", $"Ask for 1 to {LinkSuggestionsQuery.MaxLimit} posts."));
+            return Result<IReadOnlyList<LinkSuggestionDto>>.Invalid(new ValidationError("limit", Texts.T("Ask for 1 to {0} posts.", LinkSuggestionsQuery.MaxLimit)));
         if (query.Text is { Length: > LinkSuggestionsQuery.MaxTextLength })
-            return Result<IReadOnlyList<LinkSuggestionDto>>.Invalid(new ValidationError("text", $"Select at most {LinkSuggestionsQuery.MaxTextLength} characters."));
+            return Result<IReadOnlyList<LinkSuggestionDto>>.Invalid(new ValidationError("text", Texts.T("Select at most {0} characters.", LinkSuggestionsQuery.MaxTextLength)));
         if (query.Concepts.Count > IndexedRelatedPosts.MaxIds)
-            return Result<IReadOnlyList<LinkSuggestionDto>>.Invalid(new ValidationError("concept", $"Name at most {IndexedRelatedPosts.MaxIds} concepts."));
+            return Result<IReadOnlyList<LinkSuggestionDto>>.Invalid(new ValidationError("concept", Texts.T("Name at most {0} concepts.", IndexedRelatedPosts.MaxIds)));
 
         var concepts = query.Concepts.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).Distinct(StringComparer.Ordinal).ToList();
         var excluded = new HashSet<int>();
@@ -155,8 +156,8 @@ public sealed class OrphanReportHandler(ILinkGraphStore store, IOptions<SeoOptio
     public async ValueTask<Result<OrphanReportDto>> Handle(OrphanReportQuery query, CancellationToken ct)
     {
         var max = Math.Max(1, options.Value.MaxPageSize);
-        if (query.Page < 1) return Result<OrphanReportDto>.Invalid(new ValidationError("page", "The page starts at 1."));
-        if (query.PageSize < 1 || query.PageSize > max) return Result<OrphanReportDto>.Invalid(new ValidationError("pageSize", $"The page size is 1 to {max}."));
+        if (query.Page < 1) return Result<OrphanReportDto>.Invalid(new ValidationError("page", Texts.T("The page starts at 1.")));
+        if (query.PageSize < 1 || query.PageSize > max) return Result<OrphanReportDto>.Invalid(new ValidationError("pageSize", Texts.T("The page size is 1 to {0}.", max)));
 
         var (orphans, total) = await store.OrphansAsync((query.Page - 1) * query.PageSize, query.PageSize, ct);
         if (orphans.Count == 0) return new OrphanReportDto([], query.Page, query.PageSize, total);

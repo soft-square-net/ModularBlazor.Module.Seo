@@ -96,11 +96,11 @@ public sealed class Cornerstone : EntityBase<int>, ITenantOwned
 
     public Cornerstone(int postId, string source, string markedBy, DateTimeOffset at, string? note = null)
     {
-        if (postId <= 0) throw new DomainException("A post id is a positive number.");
-        if (source is not (FromEditor or FromPost)) throw new DomainException("A cornerstone is marked by an editor or by the post.");
-        if (string.IsNullOrWhiteSpace(markedBy)) throw new DomainException("A cornerstone needs who marked it.");
+        if (postId <= 0) throw new DomainException(Texts.T("A post id is a positive number."));
+        if (source is not (FromEditor or FromPost)) throw new DomainException(Texts.T("A cornerstone is marked by an editor or by the post."));
+        if (string.IsNullOrWhiteSpace(markedBy)) throw new DomainException(Texts.T("A cornerstone needs who marked it."));
         var text = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
-        if (text is { Length: > NoteMaxLength }) throw new DomainException($"The note is at most {NoteMaxLength} characters.");
+        if (text is { Length: > NoteMaxLength }) throw new DomainException(Texts.T("The note is at most {0} characters.", NoteMaxLength));
         PostId = postId;
         Source = source;
         MarkedBy = markedBy;
@@ -122,7 +122,7 @@ public sealed class Cornerstone : EntityBase<int>, ITenantOwned
     public void MarkByEditor(string by, DateTimeOffset at, string? note)
     {
         var text = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
-        if (text is { Length: > NoteMaxLength }) throw new DomainException($"The note is at most {NoteMaxLength} characters.");
+        if (text is { Length: > NoteMaxLength }) throw new DomainException(Texts.T("The note is at most {0} characters.", NoteMaxLength));
         Source = FromEditor;
         MarkedBy = by;
         MarkedAt = at;

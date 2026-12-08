@@ -16,8 +16,8 @@ public sealed class IndexedPost : EntityBase<int>, ITenantOwned
 
     public IndexedPost(int postId, string publicId)
     {
-        if (postId <= 0) throw new DomainException("A post id is a positive number.");
-        if (string.IsNullOrWhiteSpace(publicId) || publicId.Length > PublicIdMaxLength) throw new DomainException("A post needs its public id.");
+        if (postId <= 0) throw new DomainException(Texts.T("A post id is a positive number."));
+        if (string.IsNullOrWhiteSpace(publicId) || publicId.Length > PublicIdMaxLength) throw new DomainException(Texts.T("A post needs its public id."));
         PostId = postId;
         PublicId = publicId.Trim();
     }
@@ -89,8 +89,8 @@ public sealed class IndexedPage : EntityBase<int>, ITenantOwned
     {
         PostId = postId;
         Culture = IndexedPost.Cut(culture, CultureMaxLength).ToLowerInvariant();
-        Path = LinkPaths.Normalize(path) ?? throw new DomainException($"'{path}' is not a page address.");
-        if (Path.Length > PathMaxLength) throw new DomainException($"A page address is at most {PathMaxLength} characters.");
+        Path = LinkPaths.Normalize(path) ?? throw new DomainException(Texts.T("'{0}' is not a page address.", path));
+        if (Path.Length > PathMaxLength) throw new DomainException(Texts.T("A page address is at most {0} characters.", PathMaxLength));
         Title = IndexedPost.Cut(title, IndexedPost.TitleMaxLength);
     }
 

@@ -1,3 +1,4 @@
+using soft.square.net.WebApi.Modules.Seo.Core;
 using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Modules.Seo.Core.Site;
 
@@ -51,7 +52,7 @@ public sealed class RedirectHandlers(IRepository<Redirect> redirects, IAccessSco
     {
         var max = options.Value.MaxPageSize;
         if (query.Page < 1 || query.PageSize < 1 || query.PageSize > max)
-            return Result<RedirectPage>.Invalid(new ValidationError($"page starts at 1, pageSize is between 1 and {max}."));
+            return Result<RedirectPage>.Invalid(new ValidationError(Texts.T("page starts at 1, pageSize is between 1 and {0}.", max)));
         var total = await redirects.CountAsync(new RedirectsSpec(query.Search), ct);
         var items = await redirects.ListAsync(new RedirectsSpec(query.Search, (query.Page - 1) * query.PageSize, query.PageSize), ct);
         return new RedirectPage([.. items.Select(RedirectDto.Of)], query.Page, query.PageSize, total);
@@ -59,17 +60,17 @@ public sealed class RedirectHandlers(IRepository<Redirect> redirects, IAccessSco
 
     public async ValueTask<Result<RedirectDto>> Handle(AddRedirectCommand command, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 } me) return Result<RedirectDto>.Unauthorized("Sign in first.");
-        if (command.Redirect is not { } input) return Result<RedirectDto>.Invalid(new ValidationError("Send the redirect."));
+        if (access.UserId is not { Length: > 0 } me) return Result<RedirectDto>.Unauthorized(Texts.T("Sign in first."));
+        if (command.Redirect is not { } input) return Result<RedirectDto>.Invalid(new ValidationError(Texts.T("Send the redirect.")));
         if (await redirects.CountAsync(ct) >= options.Value.MaxRedirects)
-            return Result<RedirectDto>.Invalid(new ValidationError($"A site has at most {options.Value.MaxRedirects} redirects; remove old ones first."));
+            return Result<RedirectDto>.Invalid(new ValidationError(Texts.T("A site has at most {0} redirects; remove old ones first.", options.Value.MaxRedirects)));
 
         Redirect redirect;
         try { redirect = new Redirect(input.From, input.To, input.Status, input.Note, me, clock.GetUtcNow()); }
         catch (DomainException e) { return Result<RedirectDto>.Invalid(new ValidationError(e.Message)); }
 
         if (await redirects.FirstOrDefaultAsync(new RedirectFromSpec(redirect.From), ct) is not null)
-            return Result<RedirectDto>.Conflict($"'{redirect.From}' already redirects; change that redirect instead.");
+            return Result<RedirectDto>.Conflict(Texts.T("'{0}' already redirects; change that redirect instead.", redirect.From));
         if (await ChainAsync(redirect, ct) is { } chain) return Result<RedirectDto>.Invalid(new ValidationError(chain));
 
         await redirects.AddAsync(redirect, ct);
@@ -78,10 +79,10 @@ public sealed class RedirectHandlers(IRepository<Redirect> redirects, IAccessSco
 
     public async ValueTask<Result<RedirectDto>> Handle(ChangeRedirectCommand command, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 } me) return Result<RedirectDto>.Unauthorized("Sign in first.");
-        if (command.Redirect is not { } input) return Result<RedirectDto>.Invalid(new ValidationError("Send the redirect."));
+        if (access.UserId is not { Length: > 0 } me) return Result<RedirectDto>.Unauthorized(Texts.T("Sign in first."));
+        if (command.Redirect is not { } input) return Result<RedirectDto>.Invalid(new ValidationError(Texts.T("Send the redirect.")));
         var redirect = await redirects.GetByIdAsync(command.Id, ct);
-        if (redirect is null) return Result<RedirectDto>.NotFound($"There is no redirect {command.Id}.");
+        if (redirect is null) return Result<RedirectDto>.NotFound(Texts.T("There is no redirect {0}.", command.Id));
 
         string from;
         try
@@ -91,7 +92,7 @@ public sealed class RedirectHandlers(IRepository<Redirect> redirects, IAccessSco
             {
                 // A new old address: a new redirect in its place (the old address no longer redirects).
                 if (await redirects.FirstOrDefaultAsync(new RedirectFromSpec(from), ct) is not null)
-                    return Result<RedirectDto>.Conflict($"'{from}' already redirects; change that redirect instead.");
+                    return Result<RedirectDto>.Conflict(Texts.T("'{0}' already redirects; change that redirect instead.", from));
                 var moved = new Redirect(from, input.To, input.Status, input.Note, me, clock.GetUtcNow());
                 if (await ChainAsync(moved, ct, redirect.Id) is { } movedChain) return Result<RedirectDto>.Invalid(new ValidationError(movedChain));
                 await redirects.DeleteAsync(redirect, ct);
@@ -109,9 +110,9 @@ public sealed class RedirectHandlers(IRepository<Redirect> redirects, IAccessSco
 
     public async ValueTask<Result> Handle(RemoveRedirectCommand command, CancellationToken ct)
     {
-        if (access.UserId is not { Length: > 0 }) return Result.Unauthorized("Sign in first.");
+        if (access.UserId is not { Length: > 0 }) return Result.Unauthorized(Texts.T("Sign in first."));
         var redirect = await redirects.GetByIdAsync(command.Id, ct);
-        if (redirect is null) return Result.NotFound($"There is no redirect {command.Id}.");
+        if (redirect is null) return Result.NotFound(Texts.T("There is no redirect {0}.", command.Id));
         await redirects.DeleteAsync(redirect, ct);
         return Result.NoContent();
     }
@@ -122,12 +123,12 @@ public sealed class RedirectHandlers(IRepository<Redirect> redirects, IAccessSco
         if (RedirectPaths.SitePath(redirect.To) is { } target
             && await redirects.FirstOrDefaultAsync(new RedirectFromSpec(target), ct) is { } next && next.Id != self)
             return next.To is null
-                ? $"'{target}' is gone (410); a redirect can not go there."
-                : $"'{target}' itself redirects to '{next.To}'; send '{redirect.From}' straight there.";
+                ? Texts.T("'{0}' is gone (410); a redirect can not go there.", target)
+                : Texts.T("'{0}' itself redirects to '{1}'; send '{2}' straight there.", target, next.To, redirect.From);
 
         var into = (await redirects.ListAsync(new RedirectsToSpec(redirect.From), ct)).FirstOrDefault(r => r.Id != self);
         return into is null
             ? null
-            : $"'{into.From}' redirects to '{redirect.From}'; change it to go where '{redirect.From}' goes, then add this one.";
+            : Texts.T("'{0}' redirects to '{1}'; change it to go where '{2}' goes, then add this one.", into.From, redirect.From, redirect.From);
     }
 }
