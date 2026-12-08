@@ -1,3 +1,6 @@
+using soft.square.net.WebApi.Modules.Seo.Core;
+using soft.square.net.WebApi.Contracts.Providers;
+using System.Globalization;
 using Microsoft.Extensions.Caching.Memory;
 using soft.square.net.WebApi.Contracts.Publishing;
 using soft.square.net.WebApi.Modules.Seo.Tests.Checks;
@@ -265,8 +268,37 @@ public class SeoPublishCheckTests
     {
         _sources.DynamicFieldsDown = true;
 
-        await Should.ThrowAsync<InvalidOperationException>(() => Check.CheckAsync(new PublishCheckRequest("42", 3, []), Ct));
+        var e = await Should.ThrowAsync<ProviderProblemException>(() => Check.CheckAsync(new PublishCheckRequest("42", 3, []), Ct));
+
+        e.Message.ShouldBe(SeoCheckProblems.DynamicFieldsDown);
     }
+
+    [Fact]
+    public async Task The_reason_the_check_could_not_run_is_in_the_callers_language()
+    {
+        _sources.DynamicFieldsDown = true;
+        var before = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = new CultureInfo("ar");
+        try
+        {
+            var e = await Should.ThrowAsync<ProviderProblemException>(() => Check.CheckAsync(new PublishCheckRequest("42", 3, []), Ct));
+
+            e.Message.ShouldBe(Texts.Arabic[SeoCheckProblems.DynamicFieldsDown]);
+        }
+        finally { CultureInfo.CurrentUICulture = before; }
+    }
+
+    [Fact]
+    public void Every_reason_has_its_Arabic() =>
+        SeoCheckProblems.All.Where(t => !Texts.Arabic.ContainsKey(t)).ShouldBeEmpty();
+
+    [Fact]
+    public void A_missing_field_tells_the_desk_without_naming_it() =>
+        SeoCheckProblems.Reason([SeoCheckProblems.NoFieldDetail("post.unknown", 2)]).ShouldBe(SeoCheckProblems.NoField);
+
+    [Fact]
+    public void An_unknown_error_gives_a_general_reason_without_its_details() =>
+        SeoCheckProblems.Reason(["Post 42 was not found at http://internal:5000."]).ShouldBe(SeoCheckProblems.Unknown);
 }
 
 /// <summary>A rule that does what a test says.</summary>

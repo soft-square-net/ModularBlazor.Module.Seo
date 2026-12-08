@@ -1,0 +1,6 @@
+{
+  "Content could not be reached to read the post.": "تعذّر الوصول إلى وحدة المحتوى لقراءة المنشور.",
+  "DynamicFields could not be reached to render the post.": "تعذّر الوصول إلى وحدة الحقول الديناميكية لعرض المنشور.",
+  "DynamicFields has no field to render the post with.": "لا تملك وحدة الحقول الديناميكية حقلًا لعرض المنشور به.",
+  "The SEO check could not read or render the post.": "تعذّر على فحص تحسين الظهور قراءة المنشور أو عرضه."
+}

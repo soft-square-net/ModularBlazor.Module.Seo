@@ -132,7 +132,7 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
         return status switch
         {
             PostReadStatus.Found when post is not null => post,
-            PostReadStatus.Unavailable => Result<SourcePost>.Unavailable("Content could not be reached to read the post."),
+            PostReadStatus.Unavailable => Result<SourcePost>.Unavailable(SeoCheckProblems.ContentDown),
             _ => Result<SourcePost>.NotFound($"Post {postId} was not found.")
         };
     }
@@ -280,10 +280,10 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
                                       || (e is TaskCanceledException && !ct.IsCancellationRequested))
         {
             log.LogWarning(e, "DynamicFields did not answer to render post {Post}", post.Id);
-            return Result<(RenderCatalog, RenderField)>.Unavailable("DynamicFields could not be reached to render the post.");
+            return Result<(RenderCatalog, RenderField)>.Unavailable(SeoCheckProblems.DynamicFieldsDown);
         }
         if (catalog.Field(language.Tree.Field, language.Tree.FieldVersion) is not { } rootField)
-            return Result<(RenderCatalog, RenderField)>.Unavailable($"DynamicFields gave no field {language.Tree.Field} version {language.Tree.FieldVersion} to render the post with.");
+            return Result<(RenderCatalog, RenderField)>.Unavailable(SeoCheckProblems.NoFieldDetail(language.Tree.Field, language.Tree.FieldVersion));
         return (catalog, rootField);
     }
 
