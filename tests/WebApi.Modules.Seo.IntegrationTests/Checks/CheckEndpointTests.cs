@@ -51,6 +51,26 @@ public sealed class CheckEndpointTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_post_kind_with_a_reference_value_is_checked()
+    {
+        // DynamicFields answers the kind with a Reference value (research #18): the catalog must still read, or the
+        // check answers 503 and publishing stops for every post of the kind.
+        var news = _host.Gateway.Catalog.Field("post.news", 1).ShouldNotBeNull();
+        _host.Gateway.Catalog.Add(news with
+        {
+            Properties = [.. news.Properties, new DynamicFields.Rendering.Model.RenderProperty("related", "Related", DynamicFields.Rendering.Model.PropertyKind.Reference)
+                { Reference = new DynamicFields.Rendering.Model.RenderReference(["post.news"], "Citation") }]
+        });
+        await _host.StoreAsync(StarterPolicy.Create());
+
+        var response = await CheckAsync(new { postId = "42" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        json.RootElement.GetProperty("passed").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task The_rich_result_rule_reads_what_DynamicFields_says_is_missing()
     {
         await _host.StoreAsync(StarterPolicy.Create());
