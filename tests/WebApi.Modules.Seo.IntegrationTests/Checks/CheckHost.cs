@@ -124,6 +124,7 @@ public sealed class CheckHost : IAsyncDisposable
         Web.Site.GetSiteSettings.Map(site);
         Web.Site.GetSiteRedirects.Map(site);
         Web.Site.GetSiteHead.Map(site);
+        Web.Site.GetSiteProfile.Map(site);
         Web.Site.GetSiteFile.Map(site);
         _app.MapPost("/publish", async (PublishCheckRequest request, IEnumerable<IPublishCheck> checks, CancellationToken ct) =>
             Results.Ok(await Task.WhenAll(checks.Select(c => c.CheckAsync(request, ct)))));

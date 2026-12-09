@@ -68,6 +68,7 @@ public sealed class SeoRoutes : ICarterModule
         Site.GetSiteSettings.Map(site);
         Site.GetSiteRedirects.Map(site);
         Site.GetSiteHead.Map(site);
+        Site.GetSiteProfile.Map(site);
         Site.GetSiteFile.Map(site);
     }
 }

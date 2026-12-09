@@ -44,6 +44,19 @@ public sealed record SiteRedirectsDto(IReadOnlyList<SiteRedirect> Items);
 /// <summary>A site page's head values (<c>GET /api/seo/site/head.json</c>), and the page they are for.</summary>
 public sealed record SiteHeadDto(string Page, string Language, int PageNumber, string Title, string? Description, bool Noindex, string? NoindexReason);
 
+/// <summary>An image of the publication profile as Site writes it in JSON-LD: its address and, when known, its size.</summary>
+public sealed record SiteProfileImage(string Url, int? Width, int? Height);
+
+/// <summary>
+/// The publication in one language (<c>GET /api/seo/site/profile.json</c>), for the <c>publisher</c> of Site's JSON-LD:
+/// its name, other name, logo and its own profiles elsewhere. Every part is optional; a profile with nothing set answers
+/// with the language only.
+/// </summary>
+public sealed record SiteProfileDto(string Language, string? Name, string? AlternateName, SiteProfileImage? Logo, IReadOnlyList<string>? SameAs);
+
+/// <summary><c>GET /site/profile.json?language=</c>.</summary>
+public sealed record GetSiteProfileQuery(string? Language) : IQuery<Result<SiteProfileDto>>;
+
 /// <summary><c>GET /site/settings.json</c>.</summary>
 public sealed record GetSiteSettingsQuery : IQuery<Result<SiteSettingsDto>>;
 
@@ -62,8 +75,20 @@ public sealed class SiteAnswerHandlers(PolicyReader reader, SiteIndexing indexin
     ILinkGraphStore graph, IOptions<SeoOptions> options) :
     IQueryHandler<GetSiteSettingsQuery, Result<SiteSettingsDto>>,
     IQueryHandler<GetSiteRedirectsQuery, Result<SiteRedirectsDto>>,
-    IQueryHandler<GetSiteHeadQuery, Result<SiteHeadDto>>
+    IQueryHandler<GetSiteHeadQuery, Result<SiteHeadDto>>,
+    IQueryHandler<GetSiteProfileQuery, Result<SiteProfileDto>>
 {
+    public async ValueTask<Result<SiteProfileDto>> Handle(GetSiteProfileQuery query, CancellationToken ct)
+    {
+        var language = PolicyText.Language(query.Language);
+        if (language is null || !PolicyText.LanguagePattern().IsMatch(language))
+            return Result<SiteProfileDto>.Invalid(new ValidationError(Texts.T("language is the page's language (like 'en' or 'ar').")));
+        var profile = Profile((await reader.CurrentAsync(ct)).Policy, language);
+        SiteProfileImage? logo = profile?.Logo is { Url.Length: > 0 } image ? new(image.Url, image.Width, image.Height) : null;
+        return new SiteProfileDto(language, PolicyText.Text(profile?.Name), PolicyText.Text(profile?.AlternateName), logo,
+            profile?.SameAs is { Count: > 0 } sameAs ? [.. sameAs.Where(s => !string.IsNullOrWhiteSpace(s))] : null);
+    }
+
     public async ValueTask<Result<SiteSettingsDto>> Handle(GetSiteSettingsQuery query, CancellationToken ct)
     {
         var current = await reader.CurrentAsync(ct);

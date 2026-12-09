@@ -56,6 +56,35 @@ public sealed class SiteEndpointTests
         (await http.GetAsync("/api/seo/site/head.json?page=nope&language=en", Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task The_profile_answers_the_publishers_name_logo_and_profiles_in_the_language_read_anonymously()
+    {
+        await using var host = await CheckHost.StartAsync();
+        await host.StoreAsync(StarterPolicy.Create() with
+        {
+            Profiles = new Dictionary<string, PublicationProfile>
+            {
+                ["en"] = new(Name: "Daily", Logo: new ProfileImage(null, "https://cdn.daily.com/logo.png", 512, 512),
+                    SameAs: ["https://www.wikidata.org/wiki/Q1"]),
+                ["ar"] = new(Name: "اليومية")
+            }
+        });
+        var http = host.Client(authorization: null);
+
+        var en = await http.GetFromJsonAsync<SiteProfileDto>("/api/seo/site/profile.json?language=en", Ct);
+        en!.Name.ShouldBe("Daily");
+        en.Logo.ShouldBe(new SiteProfileImage("https://cdn.daily.com/logo.png", 512, 512));
+        en.SameAs.ShouldBe(["https://www.wikidata.org/wiki/Q1"]);
+
+        var ar = await http.GetFromJsonAsync<SiteProfileDto>("/api/seo/site/profile.json?language=ar", Ct);
+        ar!.Name.ShouldBe("اليومية");
+        ar.Logo.ShouldBeNull();
+
+        // A language with no profile is an answer with nothing set; a bad language is a 400.
+        (await http.GetFromJsonAsync<SiteProfileDto>("/api/seo/site/profile.json?language=fr", Ct))!.Name.ShouldBeNull();
+        (await http.GetAsync("/api/seo/site/profile.json?language=%3Cx%3E", Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
     /// <summary>A page of Content's list as Content writes it (wave 9a's <c>PublicList</c>), with what Module.Seo does not read.</summary>
     private static string List(string language, string path, string? term = null)
     {
