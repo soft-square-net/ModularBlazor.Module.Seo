@@ -55,6 +55,8 @@ public sealed class RecordingLookupBuilder : ILookupBuilder
             return this;
         }
         public ILookupDefinitionBuilder<T> Columns(params string[] properties) { ColumnFields = properties; return this; }
+        public ILookupDefinitionBuilder<T> FieldLabel(string property, string culture, string label) => this;
+        public ILookupDefinitionBuilder<T> ColumnDisplay(string property, string kind) => this;
         public ILookupDefinitionBuilder<T> Permission(string permission) { PermissionName = permission; return this; }
         public ILookupDefinitionBuilder<T> Label(string label, string? description = null) { LabelText = label; return this; }
         public ILookupDefinitionBuilder<T> Source(Func<IServiceProvider, IQueryable<T>> source) { SourceFactory = source; return this; }
