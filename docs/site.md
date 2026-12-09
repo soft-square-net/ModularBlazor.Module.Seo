@@ -154,6 +154,21 @@ only that query. `to` is a path on the site or an http(s) address.
 - **noindex**: `environment` (the indexable flag is off) or `thin` (a tag with fewer posts than the threshold); links
   are still followed. 400 for an unknown page, a missing language or name, or a page number under 1.
 
+### `GET /api/seo/site/profile.json?language=`
+
+The publication in a language, for the `publisher` of Site's JSON-LD (the article's and the home page's): the profile in
+that language, else in its primary language (`ar` for `ar-eg`). Anonymous, kept a minute.
+
+```json
+{ "language": "ar", "name": "اليومية", "alternateName": "Daily",
+  "logo": { "url": "https://cdn.daily.com/logo.png", "width": 512, "height": 512 },
+  "sameAs": ["https://www.wikidata.org/wiki/Q1"] }
+```
+
+Every part but `language` is left out when the profile has none (a language with no profile answers `language` alone). `logo`
+is the profile's logo as picked (its public address and size); AMP's own 600×60 logo is not part of this answer. 400 for a
+language that is not one.
+
 ### `GET /api/seo/site/{**path}`: the crawl files
 
 | Path | Type | Kept |

@@ -1000,6 +1000,36 @@
         }
       }
     },
+    "/api/seo/site/profile.json": {
+      "get": {
+        "tags": [
+          "Site"
+        ],
+        "summary": "The publication's name, logo and profiles in a language, for the publisher of the JSON-LD.",
+        "operationId": "Seo_GetSiteProfile",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteProfileDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/seo/site/{path}": {
       "get": {
         "tags": [
@@ -2545,6 +2575,79 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "SiteProfileDto": {
+        "required": [
+          "language",
+          "name",
+          "alternateName",
+          "logo",
+          "sameAs"
+        ],
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "alternateName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "logo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SiteProfileImage"
+              }
+            ]
+          },
+          "sameAs": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SiteProfileImage": {
+        "required": [
+          "url",
+          "width",
+          "height"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

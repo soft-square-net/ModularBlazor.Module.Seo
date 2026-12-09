@@ -68,6 +68,26 @@ public sealed class GetSiteHead : IEndpoint
 }
 
 /// <summary>
+/// GET /site/profile.json?language=: the publication's name, other name, logo and <c>sameAs</c> in a language, for the
+/// <c>publisher</c> of the site's JSON-LD.
+/// </summary>
+public sealed class GetSiteProfile : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder site) =>
+        site.MapGet("/profile.json", HandleAsync)
+            .AllowAnonymous()
+            .WithName("Seo_GetSiteProfile")
+            .WithSummary("The publication's name, logo and profiles in a language, for the publisher of the JSON-LD.");
+
+    private static async Task<Results<Ok<SiteProfileDto>, ProblemHttpResult>> HandleAsync(HttpContext http, ISender sender, CancellationToken ct,
+        string? language = null)
+    {
+        SiteCache.Keep(http, SiteCache.JsonSeconds);
+        return (await sender.Send(new GetSiteProfileQuery(language), ct)).ToOkResult();
+    }
+}
+
+/// <summary>
 /// GET /site/{**path}: a file of the site Module.Seo builds, as Site forwards it: <c>robots.txt</c>,
 /// <c>.well-known/tdmrep.json</c>, the sitemaps (<c>sitemap.xml</c>, its parts, <c>sitemap-news.xml</c>), the feeds
 /// (<c>{language}/…/feed.xml</c>, <c>atom.xml</c>) and <c>llms.txt</c>; 404 for any other path, 503 when Content's lists
