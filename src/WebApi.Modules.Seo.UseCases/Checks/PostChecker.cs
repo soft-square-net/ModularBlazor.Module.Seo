@@ -1,3 +1,4 @@
+using System.Net;
 using soft.square.net.WebApi.Modules.Seo.Core;
 using System.Globalization;
 using System.Text.Json;
@@ -161,7 +162,12 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
 
         var loaded = await CatalogAsync(post, language, drafts, ct);
         if (!loaded.IsSuccess) return loaded.Map(_ => default(CheckResultDto)!);
-        var (catalog, rootField) = loaded.Value;
+        var (catalog, rootField, draftsDenied) = loaded.Value;
+        if (draftsDenied)
+        {
+            drafts = false;
+            notes.Add("DynamicFields does not give the display drafts to this caller (dynamicfields.displays): the page was checked with the published displays.");
+        }
 
         var profile = policy.Policy.Profiles.GetValueOrDefault(PolicyLanguage(language.Culture))
                       ?? policy.Policy.Profiles.GetValueOrDefault(PolicyLanguage(language.OriginalLanguage));
@@ -240,7 +246,7 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
             KeywordLinks = [.. renderScope.LinksAdded.Select(l => new CheckKeywordLinkDto(l.ConceptId, l.Href, l.Text, l.External))]
         };
         var minutes = options.Value.CheckCacheMinutes;
-        if (!drafts && minutes > 0) cache.Set(key, result, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(minutes), Size = 1 });
+        if (!drafts && !draftsDenied && minutes > 0) cache.Set(key, result, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(minutes), Size = 1 });
         return result;
     }
 
@@ -273,19 +279,31 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
     }
 
     /// <summary>The fields and displays to render a post's language with, and its root field.</summary>
-    private async Task<Result<(RenderCatalog Catalog, RenderField Root)>> CatalogAsync(SourcePost post, PostLanguage language, bool drafts, CancellationToken ct)
+    private async Task<Result<(RenderCatalog Catalog, RenderField Root, bool DraftsDenied)>> CatalogAsync(SourcePost post, PostLanguage language, bool drafts, CancellationToken ct)
     {
         RenderCatalog catalog;
-        try { catalog = await new RenderCatalogLoader(catalogs) { Drafts = drafts }.LoadAsync(language.Tree, Display, Device.Default, ct); }
+        var denied = false;
+        try
+        {
+            try { catalog = await new RenderCatalogLoader(catalogs) { Drafts = drafts }.LoadAsync(language.Tree, Display, Device.Default, ct); }
+            catch (HttpRequestException e) when (drafts && e.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
+            {
+                // DynamicFields gives display drafts only to callers with dynamicfields.displays (a writer has dynamicfields.read):
+                // that is the caller's role, not a DynamicFields that is down. Check with what readers get instead.
+                log.LogInformation(e, "DynamicFields does not give the display drafts to this caller; post {Post} is checked with the published displays", post.Id);
+                denied = true;
+                catalog = await new RenderCatalogLoader(catalogs).LoadAsync(language.Tree, Display, Device.Default, ct);
+            }
+        }
         catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException
                                       || (e is TaskCanceledException && !ct.IsCancellationRequested))
         {
             log.LogWarning(e, "DynamicFields did not answer to render post {Post}", post.Id);
-            return Result<(RenderCatalog, RenderField)>.Unavailable(SeoCheckProblems.DynamicFieldsDown);
+            return Result<(RenderCatalog, RenderField, bool)>.Unavailable(SeoCheckProblems.DynamicFieldsDown);
         }
         if (catalog.Field(language.Tree.Field, language.Tree.FieldVersion) is not { } rootField)
-            return Result<(RenderCatalog, RenderField)>.Unavailable(SeoCheckProblems.NoFieldDetail(language.Tree.Field, language.Tree.FieldVersion));
-        return (catalog, rootField);
+            return Result<(RenderCatalog, RenderField, bool)>.Unavailable(SeoCheckProblems.NoFieldDetail(language.Tree.Field, language.Tree.FieldVersion));
+        return (catalog, rootField, denied);
     }
 
     /// <summary>
@@ -306,7 +324,7 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
 
         var loaded = await CatalogAsync(post, language, false, ct);
         if (!loaded.IsSuccess) return loaded.Map(_ => default(PostText)!);
-        var (catalog, rootField) = loaded.Value;
+        var (catalog, rootField, _) = loaded.Value;
         renderScope.KeywordLinks = null;
         renderScope.PostId = post.Id.ToString(CultureInfo.InvariantCulture);
         renderScope.Concepts = [];

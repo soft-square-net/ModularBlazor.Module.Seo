@@ -117,6 +117,24 @@ public class CheckLinksTests
         _sources.Resolved.ShouldAllBe(r => !r.Draft);
     }
 
+    [Fact]
+    public async Task A_studio_check_by_a_caller_without_display_drafts_uses_the_published_displays_not_a_503()
+    {
+        _sources.DraftsForbidden = true;
+        var checker = _sources.Checker();
+
+        var result = await checker.CheckAsync("42", null, null, Ct, "draft");
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Displays.ShouldBe("published");
+        result.Value.Notes.ShouldContain(n => n.Contains("display drafts"));
+        _sources.Resolved.ShouldContain(r => !r.Draft);
+        _sources.PostReads.ShouldBe(1);
+
+        // not kept: the next published check is its own
+        (await checker.CheckAsync("42", null, null, Ct)).Value.Notes.ShouldNotContain(n => n.Contains("display drafts"));
+    }
+
     [Theory]
     [InlineData(null, "published")]
     [InlineData("", "published")]
