@@ -208,6 +208,9 @@ public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSourc
     public RenderCatalog Catalog { get; set; } = TestPosts.Catalog();
     public Dictionary<string, RenderImage> Images { get; set; } = TestPosts.Images();
     public bool DynamicFieldsDown { get; set; }
+
+    /// <summary>DynamicFields answers 403 to a display draft ask (the caller lacks <c>dynamicfields.displays</c>).</summary>
+    public bool DraftsForbidden { get; set; }
     public int PostReads { get; private set; }
     public int CatalogReads { get; private set; }
 
@@ -232,6 +235,8 @@ public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSourc
     public Task<IReadOnlyList<DisplayResolution>> ResolveAsync(IReadOnlyList<DisplayRequest> requests, CancellationToken ct = default)
     {
         Resolved.AddRange(requests);
+        if (DraftsForbidden && requests.Any(r => r.Draft))
+            throw new HttpRequestException("DynamicFields answered 403 (Forbidden) when asked for a display.", null, System.Net.HttpStatusCode.Forbidden);
         return Task.FromResult<IReadOnlyList<DisplayResolution>>([.. requests.Select(r => new DisplayResolution(r.Field, r.Version, r.Display, true, []))]);
     }
 
