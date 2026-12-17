@@ -36,6 +36,11 @@ On save, before publishing, and on Validate; never while the editor types. The S
    preview), with the fields and displays from DynamicFields and the image sizes from Storage.
 5. Runs every rule that is not off on the rendered page (`PageFacts`, read with AngleSharp) and on the post's values.
 
+The values are read as their fields' value rules leave them (DynamicFields, `docs/field-rules.md`), with the same rules
+engine the renderer uses: a value its "show when" rule hides is empty, whatever is stored for it (a hidden description
+is a missing description), and a calculated value is the computed one. `translation-complete` does not ask for a
+translation of a value that is calculated, or hidden in that language.
+
 Results are kept in memory for `Seo:CheckCacheMinutes` (5), keyed by tenant, post, version, language, policy version
 and the message language. A new save (a new version) or a new policy version is checked afresh.
 
@@ -165,10 +170,10 @@ On in the starter policy but with no checker in this wave; listed in `notChecked
 ## Rich results
 
 `rich-result-complete` warns once for each property Google requires for the post kind's rich result that the page's
-data lacks. The requirements are DynamicFields', not copied here: the check sends the post's tree to
-`POST /api/dynamicfields/content/rich-result` as the caller. Recommended properties are not reported, and a kind with
-no rich result says nothing. With a DynamicFields that does not have the route (or that does not answer) the rule is
-listed under `notChecked`.
+data lacks. The requirements are DynamicFields', not copied here: the check sends the post's tree, with the value rules
+applied, to `POST /api/dynamicfields/content/rich-result` as the caller. Recommended properties are not reported, and a
+kind with no rich result says nothing. With a DynamicFields that does not have the route (or that does not answer) the
+rule is listed under `notChecked`.
 
 ## Post kind defaults
 

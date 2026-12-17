@@ -169,6 +169,9 @@ public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSourc
     public RichResultCheck? RichResult { get; set; } = new("Article", []);
     public int RichResultReads { get; private set; }
 
+    /// <summary>The post DynamicFields was last asked about for its rich result.</summary>
+    public RenderContent? RichResultPost { get; private set; }
+
     /// <summary>
     /// DynamicFields' head values resolved with the kind's defaults (W9 P2): null (the default) asks nothing, as a
     /// DynamicFields without the route; a function answers with what it returns (null: no answer).
@@ -186,6 +189,7 @@ public sealed class TestSources : IPostSource, IRenderCatalogSource, IImageSourc
     Task<RichResultCheck?> IRichResultSource.CheckAsync(RenderContent post, CancellationToken ct)
     {
         RichResultReads++;
+        RichResultPost = post;
         return Task.FromResult(RichResult);
     }
 

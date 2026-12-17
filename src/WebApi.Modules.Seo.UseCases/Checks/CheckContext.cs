@@ -3,6 +3,7 @@ using System.Text.Json;
 using soft.square.net.DynamicFields.Rendering;
 using soft.square.net.DynamicFields.Rendering.Catalog;
 using soft.square.net.DynamicFields.Rendering.Host;
+using soft.square.net.DynamicFields.Rendering.Logic;
 using soft.square.net.DynamicFields.Rendering.Model;
 
 namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
@@ -15,7 +16,20 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 public sealed class CheckContext(PostLanguage post, RenderField rootField, IRenderCatalog catalog, RenderSources sources,
     RenderedDisplay rendered, PageFacts page, bool arabicMessages = false)
 {
+    private readonly LogicState _rootRules = ValueLogic.Evaluate(RenderLogic.ValuesOf(rootField), post.Tree.Content);
+
     public PostLanguage Post { get; } = post;
+
+    /// <summary>
+    /// The post in the language checked, as its fields' value rules leave it, which is what the renderer shows: a value its
+    /// "show when" rule hides is not there, and a calculated value is the computed one, whatever is stored for it. Rules
+    /// read values from here; <see cref="Post"/>'s trees are the values as stored.
+    /// </summary>
+    public RenderContent Tree { get; } = RenderLogic.Apply(post.Tree, catalog);
+
+    /// <summary>The post in its original language, as its fields' value rules leave it.</summary>
+    public RenderContent Original { get; } = RenderLogic.Apply(post.Original, catalog);
+
     public RenderField RootField { get; } = rootField;
     public IRenderCatalog Catalog { get; } = catalog;
     public RenderSources Sources { get; } = sources;
@@ -102,14 +116,20 @@ public sealed class CheckContext(PostLanguage post, RenderField rootField, IRend
                   && (p.Kind == PropertyKind.RichText || p.SchemaProperty is "text" or "articleBody");
     }
 
-    /// <summary>The text of a root value in the language checked (a list of texts is joined), or null when empty.</summary>
-    public string? Text(string key) => TextOf(Post.Tree.Content, key);
+    /// <summary>The text of a root value in the language checked (a list of texts is joined), or null when empty or hidden.</summary>
+    public string? Text(string key) => TextOf(Tree.Content, key);
 
-    /// <summary>The text of a root value in the post's original language.</summary>
-    public string? OriginalText(string key) => TextOf(Post.Original.Content, key);
+    /// <summary>The text of a root value in the post's original language, or null when empty or hidden there.</summary>
+    public string? OriginalText(string key) => TextOf(Original.Content, key);
 
-    /// <summary>The id a root value names (an asset), or null.</summary>
-    public string? Id(string key) => IdOf(Post.Tree.Content, key);
+    /// <summary>The id a root value names (an asset), or null when empty or hidden.</summary>
+    public string? Id(string key) => IdOf(Tree.Content, key);
+
+    /// <summary>
+    /// Whether a root value takes a text of its own in the language checked: not when it is calculated from other values,
+    /// and not while its "show when" rule hides it in that language.
+    /// </summary>
+    public bool TakesText(string key) => _rootRules.IsVisible(key) && !_rootRules.IsCalculated(key);
 
     public string Say(string english, string arabic, params object[] args) =>
         string.Format(CultureInfo.InvariantCulture, ArabicMessages ? arabic : english, args);

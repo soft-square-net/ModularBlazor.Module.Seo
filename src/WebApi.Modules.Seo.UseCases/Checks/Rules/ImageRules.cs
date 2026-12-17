@@ -30,7 +30,7 @@ public static partial class PostImages
     /// </summary>
     public static IEnumerable<PostImage> InBlocks(CheckContext c)
     {
-        foreach (var node in Walk(c.Post.Tree.Children ?? [], 1))
+        foreach (var node in Walk(c.Tree.Children ?? [], 1))
         {
             if (c.Catalog.Field(node.Field, node.FieldVersion) is not { } field) continue;
             foreach (var p in field.Properties.Where(p => p.Kind == PropertyKind.Asset))

@@ -141,7 +141,7 @@ public sealed class TranslationComplete : IPageRule
 
         foreach (var key in new[] { c.HeadlineKey, "description" }.Concat(SocialKeys))
         {
-            if (c.OriginalText(key) is null) continue; // nothing to translate
+            if (c.OriginalText(key) is null || !c.TakesText(key)) continue; // nothing to translate: empty, hidden or calculated
             if (translated.Contains(key) && c.Text(key) is not null) continue;
             yield return new(Missing(key), c.Say("Translate it.", "ترجمه."), key);
         }

@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using soft.square.net.DynamicFields.Rendering;
 using soft.square.net.DynamicFields.Rendering.Catalog;
 using soft.square.net.DynamicFields.Rendering.Host;
+using soft.square.net.DynamicFields.Rendering.Logic;
 using soft.square.net.DynamicFields.Rendering.Model;
 using soft.square.net.Seo.Linking.Rendering;
 using soft.square.net.WebApi.Contracts.Tenancy;
@@ -208,7 +209,8 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
 
         if (richResults is not null && resolved.Any(r => r.Rule == RichResultRule && r.Available && r.Level != SeoLevel.Off))
         {
-            context.RichResult = await richResults.CheckAsync(language.Tree, ct);
+            // DynamicFields builds the JSON-LD for this from the values it is sent, so they go with their rules applied.
+            context.RichResult = await richResults.CheckAsync(context.Tree, ct);
             if (context.RichResult is null) context.Notes.Add("DynamicFields did not say what the kind's rich result needs (rich-result-complete).");
         }
 
@@ -270,7 +272,7 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
         renderScope.KeywordLinks = found is null ? null : KeywordLinkRequests.For(language.Culture,
             [.. found.Where(c => named.ContainsKey(c.Id)).Select(c => c with { From = named[c.Id] })],
             new PostLinking(linking.Enabled, linking.MaxLinks, linking.Rel, linking.TagPrefix, PolicyVersion: policyVersion),
-            language.Tree.Content);
+            RenderLogic.Apply(language.Tree, catalog).Content);
         renderScope.PostId = post.Id.ToString(CultureInfo.InvariantCulture);
         renderScope.Concepts = [.. named.Keys];
         renderScope.Related = null;
@@ -341,7 +343,8 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
     /// <summary>
     /// The concepts the post's Keyword values name, root and nested contents, in document order (at most
     /// <see cref="MaxConcepts"/>), each with how it is named: the value's schema.org property (<c>keywords</c>,
-    /// <c>about</c>, <c>mentions</c>), else its key, as Content's public post says it.
+    /// <c>about</c>, <c>mentions</c>), else its key, as Content's public post says it. A value its "show when" rule hides
+    /// names none.
     /// </summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> NamedConcepts(RenderContent root, IRenderCatalog catalog)
     {
@@ -366,7 +369,7 @@ public sealed class PostChecker(IPostSource posts, IRenderCatalogSource catalogs
                 }
             foreach (var child in c.Children ?? []) Walk(child, depth + 1);
         }
-        Walk(root, 1);
+        Walk(RenderLogic.Apply(root, catalog), 1);
         return named.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value, StringComparer.Ordinal);
     }
 
