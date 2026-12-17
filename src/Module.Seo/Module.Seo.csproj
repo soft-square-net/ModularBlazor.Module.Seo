@@ -6,7 +6,9 @@
     overrides per post kind and language, history) and the publication profile page, over the module's API, in English
     and Arabic (i18n/ar.json, embedded).
 
-    Shipped as soft.square.net.Module.Seo.dll alone (the client part of the module). The API client is its own
+    Shipped as a folder (or .zip) of two assemblies: soft.square.net.Module.Seo.dll (the module, with [ClientModule]) and
+    soft.square.net.DynamicFields.Rendering.dll, its private assembly (DynamicFields' value rules, which the SEO panel's
+    previews apply; without it the previews show the values as stored). The API client is its own
     hidden client module (WebApi.Modules.Seo.Client, listed in Dependencies): referenced here to compile, never
     copied (Private=false). The host provides ModularBlazor.Abstractions (the Module SDK), Microsoft.Extensions.Http
     and the WebAssembly authentication package.
@@ -17,7 +19,17 @@
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.*" PrivateAssets="all" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.*" PrivateAssets="all" />
     <ProjectReference Include="..\WebApi.Modules.Seo.Client\WebApi.Modules.Seo.Client.csproj" Private="false" />
+    <PackageReference Include="soft.square.net.DynamicFields.Rendering" Version="$(DynamicFieldsRenderingVersion)" GeneratePathProperty="true" />
   </ItemGroup>
+
+  <!-- A class library does not copy its packages' assemblies into its output, so the package's assembly is copied here. -->
+  <Target Name="CopyDynamicFieldsRendering" AfterTargets="Build">
+    <ItemGroup>
+      <_DynamicFieldsRendering Include="$(Pkgsoft_square_net_DynamicFields_Rendering)\lib\net10.0\soft.square.net.DynamicFields.Rendering.dll" />
+    </ItemGroup>
+    <Error Condition="!Exists('@(_DynamicFieldsRendering)')" Text="soft.square.net.DynamicFields.Rendering.dll not found in the package ($(Pkgsoft_square_net_DynamicFields_Rendering))." />
+    <Copy SourceFiles="@(_DynamicFieldsRendering)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 
   <!--
     The SEO panel measures titles and descriptions in pixels with the very code the page rules use (Core/Checks), compiled

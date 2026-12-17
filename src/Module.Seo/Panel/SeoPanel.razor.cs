@@ -16,7 +16,8 @@ namespace soft.square.net.Module.Seo.Panel;
 /// <para>
 /// Checks run when the panel opens, after a save (the panel's own, or the host's: a new <see cref="Version"/> or
 /// <see cref="CheckRequest"/>), and on Validate; never while the editor types. The previews and counters follow the
-/// typing, measured as the rules measure.
+/// typing, measured as the rules measure; the previews read the values as the kind's value rules leave them
+/// (<see cref="PreviewValues"/>).
 /// </para>
 /// </summary>
 public partial class SeoPanel
@@ -86,6 +87,8 @@ public partial class SeoPanel
     private PanelPost? _post;
     private PostInLanguage? _view;
     private SeoForm _form = new();
+    private PanelRules? _rules;
+    private string? _rulesFrom;
     private PanelLimits _limits = PanelLimits.Starter;
     private PublicationProfile? _profile;
     private string? _siteHost;
@@ -212,7 +215,9 @@ public partial class SeoPanel
     /// <summary>The form, the limits and the images for <see cref="Culture"/>.</summary>
     private async Task ShowLanguageAsync()
     {
-        if (_post is null) return;
+        var post = _post;
+        await LoadRulesAsync(); // before the view: no preview shows a value while the rule that hides it is on its way
+        if (_post is null || !ReferenceEquals(_post, post)) return; // read again meanwhile: that read shows it
         _view = _post.In(Culture);
         _form = _view?.Form() ?? new SeoForm();
         _notice = null;
@@ -237,6 +242,43 @@ public partial class SeoPanel
         }
         await LoadImagesAsync();
     }
+
+    /// <summary>
+    /// The value rules of the field version the post is made with, for the previews. A published version never changes,
+    /// so they are read once for it. Without an answer from DynamicFields (not there, or not the caller's to read) the
+    /// previews show the values as stored, and the next read of the post asks again.
+    /// </summary>
+    private async Task LoadRulesAsync()
+    {
+        var address = RulesAddress();
+        if (address is not null && address == _rulesFrom) return;
+        PanelRules? rules = null;
+        string? from = null;
+        if (address is not null)
+        {
+            try
+            {
+                using var response = await ContentHttp.GetAsync(address);
+                if (response.IsSuccessStatusCode)
+                {
+                    rules = PanelRules.Read(await response.Content.ReadAsStringAsync());
+                    from = address;
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or AccessTokenNotAvailableException)
+            {
+                // As without an answer: the values as stored.
+            }
+            if (address != RulesAddress()) return; // the post was read again meanwhile: that read decides
+        }
+        // Only now, together: until here the view on screen keeps the rules it was shown with.
+        _rules = rules;
+        _rulesFrom = from;
+    }
+
+    private string? RulesAddress() => _post is { SchemaId: { Length: > 0 } field } post
+        ? $"api/dynamicfields/fields/{Uri.EscapeDataString(field)}/versions/{post.SchemaVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
+        : null;
 
     private async Task LoadImagesAsync()
     {
@@ -407,19 +449,7 @@ public partial class SeoPanel
     private bool CanGoTo(FindingView finding) =>
         finding.Location is { } location && (location.IsInPanel || GoTo.HasDelegate);
 
-    // ---- What the previews read ----
-
-    /// <summary>A value as readers would get it with the form's values now: the form, else what the language inherits.</summary>
-    private string? Effective(string key)
-    {
-        if (_view is null) return null;
-        if (SeoKeys.Images.Contains(key)) return _form.Image(key);
-        if (key == SeoKeys.LeadImage) return _view.ImageId(SeoKeys.LeadImage);
-        if (key == SeoKeys.Headline) return _view.Headline;
-        if (SeoKeys.Texts.Contains(key))
-            return _form.Text(key) is { } text && !string.IsNullOrWhiteSpace(text) ? text : _view.InheritedText(key);
-        return _view.Text(key);
-    }
+    // ---- What the previews show (their values are PreviewValues') ----
 
     private string? ImageUrl(string? id) => id is not null && _images.GetValueOrDefault(id) is { Url: { } url } ? url : null;
 

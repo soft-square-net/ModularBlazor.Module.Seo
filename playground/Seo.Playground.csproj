@@ -41,7 +41,8 @@
     <AssemblyMetadata Include="ModuleOutput" Value="$([System.IO.Path]::GetFullPath('$(ModuleOutput)'))" />
     <AssemblyMetadata Include="ModulePackage" Value="$([System.IO.Path]::GetFullPath('$(ModulePackage)'))" />
     <AssemblyMetadata Include="ApiClientOutput" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\src\WebApi.Modules.Seo.Client\bin\$(Configuration)\net10.0\soft.square.net.WebApi.Modules.Seo.Client.dll'))" />
-    <AssemblyMetadata Include="UiOutput" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\src\Module.Seo\bin\$(Configuration)\net10.0\soft.square.net.Module.Seo.dll'))" />
+    <!-- A folder: the UI's assembly and, beside it, DynamicFields' rendering assembly (Module.Seo.csproj). -->
+    <AssemblyMetadata Include="UiOutput" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\src\Module.Seo\bin\$(Configuration)\net10.0\'))" />
     <AssemblyMetadata Include="PlaygroundData" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory).data'))" />
   </ItemGroup>
 
@@ -51,16 +52,20 @@
   </Target>
 
   <!-- After every build, the module's parts ready to upload (install loop; the dev loop loads them directly):
-         out/seo.zip    server part, for the Host Modules page
-         out/client/*.dll      client parts, for the Client Modules page: the API client (hidden) first, then the UI -->
+         out/seo.zip                 server part, for the Host Modules page
+         out/client/*.dll            the API client (hidden), for the Client Modules page, first
+         out/client/Module.Seo.zip   the UI, for the Client Modules page: its assembly and the private one beside it -->
   <Target Name="PackModuleForUpload" AfterTargets="Build">
     <ItemGroup>
-      <_ClientPart Include="$(MSBuildThisFileDirectory)..\src\WebApi.Modules.Seo.Client\bin\$(Configuration)\net10.0\soft.square.net.WebApi.Modules.Seo.Client.dll" />
-      <_ClientPart Include="$(MSBuildThisFileDirectory)..\src\Module.Seo\bin\$(Configuration)\net10.0\soft.square.net.Module.Seo.dll" />
+      <_ApiClientPart Include="$(MSBuildThisFileDirectory)..\src\WebApi.Modules.Seo.Client\bin\$(Configuration)\net10.0\soft.square.net.WebApi.Modules.Seo.Client.dll" />
+      <_UiPart Include="$(MSBuildThisFileDirectory)..\src\Module.Seo\bin\$(Configuration)\net10.0\*.dll" />
     </ItemGroup>
-    <MakeDir Directories="$(MSBuildThisFileDirectory)out\client" />
+    <RemoveDir Directories="$(MSBuildThisFileDirectory)out\client;$(MSBuildThisFileDirectory)out\ui" />
+    <MakeDir Directories="$(MSBuildThisFileDirectory)out\client;$(MSBuildThisFileDirectory)out\ui" />
     <ZipDirectory SourceDirectory="$(ModuleOutput)" DestinationFile="$(ModulePackage)" Overwrite="true" />
-    <Copy SourceFiles="@(_ClientPart)" DestinationFolder="$(MSBuildThisFileDirectory)out\client" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_ApiClientPart)" DestinationFolder="$(MSBuildThisFileDirectory)out\client" />
+    <Copy SourceFiles="@(_UiPart)" DestinationFolder="$(MSBuildThisFileDirectory)out\ui" />
+    <ZipDirectory SourceDirectory="$(MSBuildThisFileDirectory)out\ui" DestinationFile="$(MSBuildThisFileDirectory)out\client\Module.Seo.zip" Overwrite="true" />
     <Message Importance="high" Text="Module parts for upload: $([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)out'))" />
   </Target>
 
