@@ -81,10 +81,14 @@ plus the private Mediator and Ardalis.Result). Zip it and upload it on the clien
 (`/host-modules`, as a platform admin), then activate it: the tenant migrations run per tenant, the routes are mapped
 under `/api/seo`.
 
-The client parts are two assemblies, uploaded on the client's Client Modules page (`/client-modules`), the API client
-first: `soft.square.net.WebApi.Modules.Seo.Client.dll` (hidden; other client modules may depend on it) and
-`soft.square.net.Module.Seo.dll` (the pages). The playground builds all three for you: `playground/out/seo.zip`
-and `playground/out/client/`.
+The client parts are two uploads on the client's Client Modules page (`/client-modules`), in this order:
+
+1. `soft.square.net.WebApi.Modules.Seo.Client.dll`: the API client (hidden; other client modules may depend on it).
+2. The pages: a .zip of the two assemblies in `src/Module.Seo/bin/<Configuration>/net10.0`,
+   `soft.square.net.Module.Seo.dll` and `soft.square.net.DynamicFields.Rendering.dll`. The SEO panel's previews apply a
+   post kind's "show when" rules and formulas with the second; without it they show the values as stored.
+
+The playground builds all of them for you: `playground/out/seo.zip` and `playground/out/client/`.
 
 ## Developing
 
@@ -107,7 +111,7 @@ dotnet run --project playground --launch-profile dev
 | Profile | What it does |
 | --- | --- |
 | `dev` (default) | The WebApi loads the module straight from `src/WebApi.Modules.Seo.Web/bin/<Configuration>/net10.0` (`Modules:Local`), and the client parts from their build output (`ClientModules:Local`), Development only: installed and active on start. Change code, rebuild, restart the `webapi` resource in the dashboard |
-| `install` | The platform starts without the module, as in production; upload `playground/out/seo.zip` on http://localhost:5070/host-modules (sign in as the dev platform admin) and activate it, then the two dlls in `playground/out/client/` on http://localhost:5070/client-modules, the API client first |
+| `install` | The platform starts without the module, as in production; upload `playground/out/seo.zip` on http://localhost:5070/host-modules (sign in as the dev platform admin) and activate it, then the two files in `playground/out/client/` on http://localhost:5070/client-modules, the API client (the dll) first |
 
 In Development the platform seeds the tenants `acme` and `globex`. The playground grants `seo.policy` in `acme` to
 `acme-admin@modular.local` through `Access:DevGrants`; `editor@modular.local` gets nothing, so it sees the pages

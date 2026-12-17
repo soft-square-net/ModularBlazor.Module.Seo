@@ -2,11 +2,13 @@
 
 Status: **built**. The panel editors see beside a post: its SEO values, the results of the SEO check
 ([checks.md](checks.md)) with "go to" links, **Validate**, and a search-result and social-card preview. It ships in the
-client module (`soft.square.net.Module.Seo.dll`, `Panel/`). ContentDesigner's studio and Content's post page host it.
+client module (`soft.square.net.Module.Seo.dll`, `Panel/`, with `soft.square.net.DynamicFields.Rendering.dll` beside it
+for the [value rules](#value-rules)). ContentDesigner's studio and Content's post page host it.
 
 ## Contents
 
 - [What it shows](#what-it-shows)
+- [Value rules](#value-rules)
 - [When it checks](#when-it-checks)
 - [The contract](#the-contract)
 - [Hosting with a reference](#hosting-with-a-reference)
@@ -34,6 +36,26 @@ own texts are in English and Arabic (`i18n/ar.json`).
 In a **translation**, the texts are that language's own: an empty text shows the inherited one as a placeholder (the
 parent language's, else the original's), as readers get it. The canonical address, `noindex` and the images are the
 same in every language and are changed in the original language.
+
+## Value rules
+
+A post kind's fields can hide a value with a "show when" condition or calculate it with a formula (DynamicFields'
+`docs/field-rules.md`). The previews, and the placeholders of the texts left empty, read the post as those rules leave
+it, like the page and the checks:
+
+- a value its condition hides is empty, whatever is stored for it, so the usual fallback applies (a hidden `ogTitle`
+  gives the search title, a hidden social image the lead image). A hidden headline leaves no title: the post's own
+  title, which Content keeps in step with the headline, does not stand in for it;
+- a calculated value is the computed one, whatever is stored for it;
+- the rules read the values in the language shown, with what is being typed.
+
+The form is not affected: it shows and saves the stored values, so a save never takes a hidden value out.
+
+The panel reads the rules from the field version the post is made with, as the caller
+(`GET /api/dynamicfields/fields/{key}/versions/{version}`, once per version), and applies them with DynamicFields' own
+engine, `soft.square.net.DynamicFields.Rendering.dll`, shipped beside the module's assembly. Without that assembly, or
+without an answer from DynamicFields (not installed, or the caller lacks `dynamicfields.read`), the previews show the
+values as stored.
 
 ## When it checks
 

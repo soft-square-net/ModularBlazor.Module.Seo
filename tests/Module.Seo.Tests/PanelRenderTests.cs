@@ -153,7 +153,7 @@ public class PanelRenderTests
         calls.ShouldContain("POST api/seo/check {\"postId\":\"42\",\"version\":3,\"culture\":\"en\",\"displays\":\"draft\"}");
     }
 
-    private static async Task<(string Html, List<string> Calls)> RenderAsync(string? culture, bool arabic, bool goTo, string? policy = null,
+    internal static async Task<(string Html, List<string> Calls)> RenderAsync(string? culture, bool arabic, bool goTo, string? policy = null,
         string? post = null, string? displays = null, Dictionary<string, string>? extra = null)
     {
         var calls = new List<string>();

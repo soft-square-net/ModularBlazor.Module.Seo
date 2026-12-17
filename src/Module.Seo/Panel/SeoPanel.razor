@@ -176,8 +176,9 @@
 
   @if (_view is not null)
   {
-    var title = SearchPreview.Title(Effective(SeoKeys.SeoTitle) ?? _view.Headline, _limits.TitlePixels);
-    var description = SearchPreview.Description(Effective(SeoKeys.Description), _limits.DescriptionPixels);
+    var shown = new PreviewValues(_view, _form, _rules);
+    var title = SearchPreview.Title(shown.Value(SeoKeys.SeoTitle) ?? shown.Headline, _limits.TitlePixels);
+    var description = SearchPreview.Description(shown.Value(SeoKeys.Description), _limits.DescriptionPixels);
     var descriptionChars = Measuring.TextMeasure.Characters(description.Full);
 
     @* ---- Search result preview ---- *@
@@ -203,8 +204,8 @@
       {
         <p class="mud-typography mud-typography-caption seo-muted">@L["Texts left empty show the {0} text to readers.", Texts.LanguageName(_post!.OriginalLanguage)]</p>
       }
-      @TextInput(SeoKeys.SeoTitle, _view.InheritedText(SeoKeys.SeoTitle) ?? _view.Headline, L["The page's title in search results; empty: the headline."], 1)
-      @TextInput(SeoKeys.Description, _view.InheritedText(SeoKeys.Description), L["Shown under the title in search results and on social cards."], 3)
+      @TextInput(SeoKeys.SeoTitle, shown.Inherited(SeoKeys.SeoTitle) ?? shown.Headline, L["The page's title in search results; empty: the headline."], 1)
+      @TextInput(SeoKeys.Description, shown.Inherited(SeoKeys.Description), L["Shown under the title in search results and on social cards."], 3)
       <div class="mud-input-control">
         <label class="mud-input-label" for="seo-panel-canonical">@L[SeoKeys.Label(SeoKeys.Canonical)]</label>
         <div class="mud-input-wrapper">
@@ -224,8 +225,8 @@
     </details>
 
     @* ---- Social cards ---- *@
-    var og = SocialPreview.OpenGraph(Effective, _limits);
-    var x = SocialPreview.X(Effective, _limits);
+    var og = SocialPreview.OpenGraph(shown.Value, _limits);
+    var x = SocialPreview.X(shown.Value, _limits);
     var card = _socialTab == "x" ? x : og;
     var prefix = _socialTab == "x" ? "x" : "og";
     <details class="seo-panel-section" open>
@@ -270,8 +271,8 @@
           var descriptionKey = _socialTab == "x" ? SeoKeys.XDescription : SeoKeys.OgDescription;
           var imageKey = _socialTab == "x" ? SeoKeys.XImage : SeoKeys.OgImage;
         }
-        @TextInput(titleKey, _view.InheritedText(titleKey) ?? (_socialTab == "x" ? og.Title.Full : null), L["Empty: the card uses the title above."], 1)
-        @TextInput(descriptionKey, _view.InheritedText(descriptionKey) ?? (_socialTab == "x" ? og.Description.Full : null), L["Empty: the card uses the description above."], 2)
+        @TextInput(titleKey, shown.Inherited(titleKey) ?? (_socialTab == "x" ? og.Title.Full : null), L["Empty: the card uses the title above."], 1)
+        @TextInput(descriptionKey, shown.Inherited(descriptionKey) ?? (_socialTab == "x" ? og.Description.Full : null), L["Empty: the card uses the description above."], 2)
         <div class="seo-image-field">
           <span class="mud-input-label">@L[SeoKeys.Label(imageKey)]</span>
           @if (_form.Image(imageKey) is { } own)

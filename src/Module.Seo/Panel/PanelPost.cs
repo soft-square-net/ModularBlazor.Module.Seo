@@ -59,6 +59,12 @@ public sealed class PanelPost
     /// <summary>The working document (<c>schemaId</c>, <c>content</c>, <c>style</c>, <c>children</c>).</summary>
     public JsonObject Document { get; }
 
+    /// <summary>The DynamicFields field the root is made with (the document's <c>schemaId</c>).</summary>
+    public string? SchemaId => Str(Document["schemaId"]);
+
+    /// <summary>The published version of that field (the document's <c>schemaVersion</c>).</summary>
+    public int SchemaVersion => Document["schemaVersion"] is JsonValue v && v.TryGetValue<int>(out var version) ? version : 0;
+
     /// <summary>The root's values in the original language.</summary>
     public JsonObject Root { get; }
 
@@ -139,12 +145,7 @@ public sealed class PanelPost
         var document = (JsonObject)Document.DeepClone();
         var root = document["content"] as JsonObject ?? new JsonObject();
         document["content"] = root;
-        foreach (var key in SeoKeys.Texts.Where(form.Changed))
-            SetText(root, key, form.Text(key));
-        foreach (var key in SeoKeys.Images.Where(form.Changed))
-            SetImage(root, key, form.Image(key));
-        if (form.Changed(SeoKeys.Canonical)) SetText(root, SeoKeys.Canonical, form.Canonical);
-        if (form.Changed(SeoKeys.Noindex)) root[SeoKeys.Noindex] = form.Noindex;
+        Apply(root, form);
         return new JsonObject
         {
             ["version"] = Version,
@@ -152,6 +153,24 @@ public sealed class PanelPost
             ["body"] = Body ?? "",
             ["document"] = document
         };
+    }
+
+    /// <summary>The root's values in the original language as a save of <paramref name="form"/> would leave them.</summary>
+    internal JsonObject RootWith(SeoForm form)
+    {
+        var root = (JsonObject)Root.DeepClone();
+        Apply(root, form);
+        return root;
+    }
+
+    private static void Apply(JsonObject root, SeoForm form)
+    {
+        foreach (var key in SeoKeys.Texts.Where(form.Changed))
+            SetText(root, key, form.Text(key));
+        foreach (var key in SeoKeys.Images.Where(form.Changed))
+            SetImage(root, key, form.Image(key));
+        if (form.Changed(SeoKeys.Canonical)) SetText(root, SeoKeys.Canonical, form.Canonical);
+        if (form.Changed(SeoKeys.Noindex)) root[SeoKeys.Noindex] = form.Noindex;
     }
 
     /// <summary>
@@ -316,6 +335,36 @@ public sealed class PostInLanguage(PanelPost post, string culture, IReadOnlyList
     public string? ImageId(string key) => PanelPost.IdOf(Post.Root[key]);
 
     public bool Flag(string key) => Post.Root[key] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+
+    /// <summary>
+    /// All the root's values in this language, with <paramref name="form"/> as a save of it would leave them: what the
+    /// kind's value rules read, so a condition or a formula sees what is being typed. A post that keeps its body beside
+    /// its values has it as <c>body</c>, as the renderer and the checks read it.
+    /// </summary>
+    public JsonObject ValuesWith(SeoForm form)
+    {
+        JsonObject values;
+        if (IsOriginal)
+            values = Post.RootWith(form);
+        else
+        {
+            values = (JsonObject)Post.Root.DeepClone();
+            foreach (var language in Chain)
+                if (Post.Translations[language][PanelPost.RootId] is JsonObject root)
+                    foreach (var (key, translated) in root)
+                        if (translated is JsonObject t && t["value"] is { } value)
+                            values[key] = value.DeepClone();
+            foreach (var key in SeoKeys.Texts.Where(form.Changed))
+            {
+                if ((string.IsNullOrWhiteSpace(form.Text(key)) ? InheritedText(key) : form.Text(key)!.Trim()) is { } text)
+                    values[key] = text;
+                else
+                    values.Remove(key);
+            }
+        }
+        if (!values.ContainsKey("body") && !string.IsNullOrWhiteSpace(Post.Body)) values["body"] = Post.Body;
+        return values;
+    }
 
     /// <summary>The headline: the <c>headline</c> value, else <c>name</c>, else the post's title.</summary>
     public string Headline => Text(SeoKeys.Headline) ?? Text(SeoKeys.Name) ?? Post.Title;
