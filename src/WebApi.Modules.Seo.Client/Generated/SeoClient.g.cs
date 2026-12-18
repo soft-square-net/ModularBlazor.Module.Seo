@@ -4189,6 +4189,9 @@ namespace soft.square.net.WebApi.Modules.Seo.Client
         [System.Text.Json.Serialization.JsonPropertyName("sitemapLeaveOut")]
         public System.Collections.Generic.IReadOnlyList<string>? SitemapLeaveOut { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("newsSitemapLeaveOutKinds")]
+        public System.Collections.Generic.IReadOnlyList<string>? NewsSitemapLeaveOutKinds { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]

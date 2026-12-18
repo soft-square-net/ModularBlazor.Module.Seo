@@ -223,6 +223,19 @@ public sealed class SiteFileTests
     }
 
     [Fact]
+    public async Task The_news_sitemap_leaves_out_the_kinds_the_site_names()
+    {
+        var policy = Policy();
+        var without = policy with { Site = policy.Site! with { NewsSitemapLeaveOutKinds = ["Post.News"] } };
+
+        Locs(await XmlAsync("sitemap-news.xml")).ShouldNotBeEmpty();
+        Locs(await XmlAsync("sitemap-news.xml", without)).ShouldBeEmpty();
+        Locs(await XmlAsync("sitemap-news.xml", policy with { Site = policy.Site! with { NewsSitemapLeaveOutKinds = ["post.recipe"] } }))
+            .ShouldNotBeEmpty();
+        Locs(await XmlAsync("sitemap-posts-2026-12.xml", without)).ShouldNotBeEmpty();
+    }
+
+    [Fact]
     public async Task The_news_sitemap_has_the_last_48_hours_with_the_publication_name_and_language()
     {
         Post("p-2days", "en", "/en/news/too-old", Now.AddHours(-49));

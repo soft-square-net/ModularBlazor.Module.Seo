@@ -180,6 +180,14 @@ public class SiteSettingsTests
         problems.ShouldBeEmpty();
         policy.Site!.SitemapLeaveOut.ShouldBe(["/opinion", "/press"]);
 
+        var (kinds, none) = Normalize(StarterPolicy.Create() with
+        {
+            Site = new SiteSettings(NewsSitemapLeaveOutKinds: [" Post.Recipe ", "post.recipe", ""])
+        });
+        none.ShouldBeEmpty();
+        kinds.Site!.NewsSitemapLeaveOutKinds.ShouldBe(["post.recipe"]);
+        Normalize(StarterPolicy.Create() with { Site = new SiteSettings(NewsSitemapLeaveOutKinds: ["a kind"]) }).Problems.ShouldNotBeEmpty();
+
         var (_, wrong) = Normalize(StarterPolicy.Create() with { Site = new SiteSettings(SitemapLeaveOut: ["/", "/a b", "/x?y", "/*.pdf", "/a//b"]) });
         wrong.Count.ShouldBe(5);
         wrong.ShouldAllBe(p => p.StartsWith("Sitemaps:"));

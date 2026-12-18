@@ -121,6 +121,8 @@
 .seo-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-block-start: 8px; border-block-start: 1px solid var(--mud-palette-lines-default); }
 .seo-counter { margin-inline-start: 6px; white-space: nowrap; }
 .seo-check { display: flex; gap: 8px; align-items: center; margin-block: 8px; }
+.seo-kinds-out { display: flex; flex-wrap: wrap; column-gap: 16px; border: 0; margin: 12px 0; padding: 0; }
+.seo-kinds-out .mud-input-helper-text { flex-basis: 100%; }
 
 .seo-findings { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .seo-finding { padding-block: 6px; padding-inline: 10px 6px; background: var(--mud-palette-background-grey); border-radius: var(--mud-default-borderradius, 4px); }
