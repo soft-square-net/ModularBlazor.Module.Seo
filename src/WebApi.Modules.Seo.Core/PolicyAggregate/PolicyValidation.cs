@@ -160,11 +160,24 @@ public static class PolicyValidation
         }
         if (leaveOut.Count > SiteSettings.MaxSitemapLeaveOut) problems.Add(Texts.T("Sitemaps: at most {0} prefixes can be left out.", SiteSettings.MaxSitemapLeaveOut));
 
+        var newsKinds = new List<string>();
+        foreach (var value in site.NewsSitemapLeaveOutKinds ?? [])
+        {
+            var kind = PolicyText.Key(value);
+            if (kind is null) continue;
+            if (kind.Length > KeyMaxLength || !PolicyText.KeyPattern().IsMatch(kind))
+                problems.Add(Texts.T("'{0}' is not a post kind key (like 'post.news').", value));
+            else if (!newsKinds.Contains(kind, StringComparer.Ordinal)) newsKinds.Add(kind);
+        }
+        if (newsKinds.Count > SiteSettings.MaxNewsSitemapLeaveOutKinds)
+            problems.Add(Texts.T("Sitemaps: at most {0} post kinds can be left out of the news sitemap.", SiteSettings.MaxNewsSitemapLeaveOutKinds));
+
         if (site.ThinTagThreshold is < 0 or > SiteSettings.MaxThinTagThreshold)
             problems.Add(Texts.T("Tag pages: the thin-tag threshold is {0}; it must be between 0 and {1}.", site.ThinTagThreshold, SiteSettings.MaxThinTagThreshold));
 
         return new SiteSettings(groups.Count == 0 ? null : groups, crawlers.Count == 0 ? null : crawlers, paths.Count == 0 ? null : paths,
-            lines.Count == 0 ? null : lines, site.ThinTagThreshold, site.LlmsTxt, leaveOut.Count == 0 ? null : leaveOut);
+            lines.Count == 0 ? null : lines, site.ThinTagThreshold, site.LlmsTxt, leaveOut.Count == 0 ? null : leaveOut,
+            newsKinds.Count == 0 ? null : newsKinds);
     }
 
     /// <summary>AMP and the primary host written the stored way: the host in lower case.</summary>

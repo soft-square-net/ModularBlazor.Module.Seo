@@ -98,6 +98,18 @@
         </div>
         <div class="mud-input-helper-text">@L["One address prefix per line, in every language (/opinion leaves out /ar/opinion/…). The pages stay indexable; the paths kept out above are left out too."]</div>
       </div>
+      <fieldset class="seo-kinds-out">
+        <legend class="mud-input-label">@L["Post kinds left out of the news sitemap"]</legend>
+        @foreach (var kind in _kinds.Concat(_form.NewsLeaveOutKinds).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+          <label class="seo-check">
+            <input type="checkbox" checked="@_form.NewsLeaveOutKinds.Contains(kind)" disabled="@ReadOnly"
+                   @onchange="e => LeaveOutOfNews(kind, e.Value is true)" />
+            <code dir="ltr">@kind</code>
+          </label>
+        }
+        <div class="mud-input-helper-text">@L["Posts of a ticked kind are not in sitemap-news.xml. They stay indexable and in the other sitemaps."]</div>
+      </fieldset>
       <p class="mud-typography mud-typography-caption seo-muted">@L["sitemap.xml and sitemap-news.xml are listed in robots.txt. noindex posts, posts with a canonical address elsewhere and thin tags are never listed."]</p>
     </section>
 
@@ -157,12 +169,23 @@
   private PolicyDto? _policy;
   private SiteForm? _form;
   private string? _comment;
+  private IReadOnlyList<string> _kinds = [];
+
+  private void LeaveOutOfNews(string kind, bool leaveOut)
+  {
+    if (_form is null) return;
+    if (leaveOut) _form.NewsLeaveOutKinds.Add(kind);
+    else _form.NewsLeaveOutKinds.Remove(kind);
+  }
 
   private bool ReadOnly => !CanEdit || Busy;
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
-    if (firstRender) await LoadAsync();
+    if (!firstRender) return;
+    await LoadAsync();
+    _kinds = await PostKindsAsync();
+    StateHasChanged();
   }
 
   private async Task LoadAsync()

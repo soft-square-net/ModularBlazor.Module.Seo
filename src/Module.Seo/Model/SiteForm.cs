@@ -5,7 +5,7 @@ namespace soft.square.net.Module.Seo.Model;
 /// <summary>
 /// The site page's editable copy of the site settings: each crawler group allowed or blocked, each shipped crawler
 /// following its group or overridden, crawlers of the tenant's own to block, the paths kept out, extra robots.txt lines,
-/// the prefixes left out of the sitemaps, the thin-tag threshold, <c>llms.txt</c>, and the tag pages' path (kept in the keyword link settings).
+/// the prefixes left out of the sitemaps, the post kinds left out of the news sitemap, the thin-tag threshold, <c>llms.txt</c>, and the tag pages' path (kept in the keyword link settings).
 /// </summary>
 public sealed class SiteForm
 {
@@ -40,6 +40,9 @@ public sealed class SiteForm
     /// <summary>Address prefixes left out of the sitemaps, one per line.</summary>
     public string? SitemapLeaveOut { get; set; }
 
+    /// <summary>Post kinds left out of the news sitemap.</summary>
+    public HashSet<string> NewsLeaveOutKinds { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+
     public int ThinTagThreshold { get; set; } = 3;
     public bool LlmsTxt { get; set; }
 
@@ -59,6 +62,7 @@ public sealed class SiteForm
             LlmsTxt = site?.LlmsTxt ?? false,
             TagPrefix = policy.Linking?.TagPrefix
         };
+        foreach (var kind in site?.NewsSitemapLeaveOutKinds ?? []) form.NewsLeaveOutKinds.Add(kind);
         foreach (var (group, allowed) in site?.Groups ?? new Dictionary<string, bool>()) form.Groups[group] = allowed;
         var own = new List<string>();
         foreach (var (token, allowed) in site?.Crawlers ?? new Dictionary<string, bool>())
@@ -93,7 +97,8 @@ public sealed class SiteForm
             RobotsLines = lines.Count == 0 ? null : lines,
             ThinTagThreshold = ThinTagThreshold,
             LlmsTxt = LlmsTxt,
-            SitemapLeaveOut = leaveOut.Count == 0 ? null : leaveOut
+            SitemapLeaveOut = leaveOut.Count == 0 ? null : leaveOut,
+            NewsSitemapLeaveOutKinds = NewsLeaveOutKinds.Count == 0 ? null : [.. NewsLeaveOutKinds.Order(StringComparer.Ordinal)]
         };
     }
 

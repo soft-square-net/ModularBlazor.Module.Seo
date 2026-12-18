@@ -26,6 +26,7 @@ Two new sections of the policy document ([policy.md](policy.md)), versioned with
 | | `site.thinTagThreshold` | 3 | A tag page with fewer posts is `noindex` and out of the sitemaps; 0: never thin |
 | | `site.llmsTxt` | off | Whether `/llms.txt` is served (see [below](#llmstxt)) |
 | | `site.sitemapLeaveOut` | none | Address prefixes left out of the sitemaps (10b): `/opinion` leaves out `/ar/opinion/…` and `/en/opinion/…` |
+| | `site.newsSitemapLeaveOutKinds` | none | Post kinds (`post.recipe`) left out of `sitemap-news.xml` only; they stay in the other sitemaps and indexable |
 | Publication (`PublicationSettings`) | `publication.amp` | off | AMP pages for posts; off for new tenants |
 | | `publication.primaryHost` | none | The host canonical addresses use; other site hosts answer 301 to it |
 

@@ -161,7 +161,7 @@ public class FormTests
     {
         var site = new Core.SiteSettings(new Dictionary<string, bool> { ["ai-training"] = true },
             new Dictionary<string, bool> { ["GPTBot"] = false, ["MyBot"] = false, ["FriendBot"] = true }, ["/search"], ["# hi"], 5, true,
-            ["/opinion", "/press"]);
+            ["/opinion", "/press"], ["post.recipe"]);
 
         var form = SiteForm.From(WithSite(site));
         form.SitemapLeaveOut.ShouldBe("/opinion\n/press");

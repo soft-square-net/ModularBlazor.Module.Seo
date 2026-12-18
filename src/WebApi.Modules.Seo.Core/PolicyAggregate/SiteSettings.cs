@@ -20,6 +20,8 @@ namespace soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
 /// <param name="SitemapLeaveOut">Address prefixes left out of the sitemaps (wave 10b), matched after the language
 /// (<c>/opinion</c> leaves out <c>/ar/opinion/…</c> and <c>/en/opinion/…</c>) and as written (<c>/ar/opinion</c>). The
 /// pages stay indexable; the paths kept out (<see cref="Disallow"/>) are left out of the sitemaps too.</param>
+/// <param name="NewsSitemapLeaveOutKinds">Post kinds (<c>post.recipe</c>) left out of <c>sitemap-news.xml</c> only; none by
+/// default. Their pages stay indexable and in the other sitemaps.</param>
 public sealed record SiteSettings(
     IReadOnlyDictionary<string, bool>? Groups = null,
     IReadOnlyDictionary<string, bool>? Crawlers = null,
@@ -27,7 +29,8 @@ public sealed record SiteSettings(
     IReadOnlyList<string>? RobotsLines = null,
     int ThinTagThreshold = SiteSettings.StarterThinTagThreshold,
     bool LlmsTxt = false,
-    IReadOnlyList<string>? SitemapLeaveOut = null)
+    IReadOnlyList<string>? SitemapLeaveOut = null,
+    IReadOnlyList<string>? NewsSitemapLeaveOutKinds = null)
 {
     public const int StarterThinTagThreshold = 3;
     public const int MaxThinTagThreshold = 1000;
@@ -35,6 +38,7 @@ public sealed record SiteSettings(
     public const int MaxDisallow = 100;
     public const int MaxRobotsLines = 100;
     public const int MaxSitemapLeaveOut = 100;
+    public const int MaxNewsSitemapLeaveOutKinds = 100;
     public const int PathMaxLength = 200;
     public const int LineMaxLength = 500;
 
@@ -50,6 +54,10 @@ public sealed record SiteSettings(
         Crawlers?.FirstOrDefault(c => string.Equals(c.Key, crawler.UserAgent, StringComparison.OrdinalIgnoreCase)) is { Key: not null } o
             ? o.Value
             : Allows(crawler.Group);
+
+    /// <summary>Whether posts of <paramref name="postKind"/> are left out of the news sitemap.</summary>
+    public bool LeavesOutOfNewsSitemap(string? postKind) =>
+        postKind is not null && NewsSitemapLeaveOutKinds?.Contains(postKind, StringComparer.OrdinalIgnoreCase) == true;
 
     /// <summary>
     /// Whether the address <paramref name="path"/> (<c>/ar/opinion/x</c>, decoded) is left out of the sitemaps: a path kept

@@ -39,6 +39,7 @@
   "robots.txt: at most {0} extra lines.": "robots.txt: {0} سطرًا إضافيًا على الأكثر.",
   "Sitemaps: '{0}' is not an address prefix to leave out of the sitemaps (like /opinion).": "خرائط الموقع: '{0}' ليست بادئة عنوان تُستبعد من خرائط الموقع (مثل /opinion).",
   "Sitemaps: at most {0} prefixes can be left out.": "خرائط الموقع: يمكن استبعاد {0} بادئة على الأكثر.",
+  "Sitemaps: at most {0} post kinds can be left out of the news sitemap.": "خرائط الموقع: يمكن استبعاد {0} من أنواع المنشورات على الأكثر من خريطة موقع الأخبار.",
   "Tag pages: the thin-tag threshold is {0}; it must be between 0 and {1}.": "صفحات الوسوم: حد الوسم الضعيف {0}؛ يجب أن يكون بين 0 و{1}.",
   "The primary host '{0}' is not a host name (like www.example.com, without https://).": "المضيف الأساسي '{0}' ليس اسم مضيف (مثل www.example.com، دون https://).",
   "Keyword links: links per post is {0}; it must be between 0 and {1}.": "روابط الكلمات المفتاحية: عدد الروابط لكل منشور {0}؛ يجب أن يكون بين 0 و{1}.",

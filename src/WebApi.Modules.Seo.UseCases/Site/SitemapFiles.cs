@@ -186,7 +186,7 @@ public sealed class SitemapPartFile(SitemapPlan plan, IOptions<SeoOptions> optio
 /// <summary>
 /// <c>/sitemap-news.xml</c> (Google News): the posts that first went live in the last 48 hours, at most 1,000, newest
 /// first, each with the publication's name in its language (the profile's Google News name, else its name) and its
-/// language; left out as in the other parts. Listed in <c>robots.txt</c>. Kept a minute; 404 where the environment may
+/// language; left out as in the other parts, and the post kinds of <see cref="SiteSettings.NewsSitemapLeaveOutKinds"/>. Listed in <c>robots.txt</c>. Kept a minute; 404 where the environment may
 /// not be indexed.
 /// </summary>
 public sealed class NewsSitemapFile(SiteCatalog catalog, IOptions<SeoOptions> options, TimeProvider clock) : ISiteFile
@@ -216,7 +216,8 @@ public sealed class NewsSitemapFile(SiteCatalog catalog, IOptions<SeoOptions> op
             var name = Text(site.Profile(language)?.GoogleNewsName) ?? site.PublicationName(language);
             // More than the file takes, since some are left out; the window ends the reading first.
             foreach (var item in await catalog.RecentAsync(language, since, ReadAtMost, ct))
-                if (!item.NoIndex && !item.CanonicalElsewhere && !settings.LeavesOutOfSitemaps(item.Path) && site.Url(language, item.Path) is { } loc)
+                if (!item.NoIndex && !item.CanonicalElsewhere && !settings.LeavesOutOfNewsSitemap(item.PostKind)
+                    && !settings.LeavesOutOfSitemaps(item.Path) && site.Url(language, item.Path) is { } loc)
                     news.Add(new NewsSitemapUrl(loc, name, language, item.FirstPublishedAt, item.Title));
         }
         var body = SitemapXml.News(news.DistinctBy(n => n.Loc).OrderByDescending(n => n.PublishedAt).Take(SitemapXml.MaxNews));
