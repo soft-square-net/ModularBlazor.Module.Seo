@@ -196,6 +196,35 @@ public sealed class SiteFileTests
     }
 
     [Fact]
+    public async Task The_pages_part_has_the_page_of_each_kind_that_has_posts_in_the_language()
+    {
+        _lists.Kinds.AddRange([new("post.news", "news"), new("post.recipe", "recipes"), new("post.event", "events")]);
+        var first = Now.AddDays(-1);
+        _lists.Items.Add(("en", new SiteListItem("p-recipe", "post.recipe", "Soup", null, null, first, first, first,
+            "/en/recipes/soup", [], false, null, false), [], []));
+
+        var part = await XmlAsync("sitemap-pages.xml");
+
+        // News in both languages, recipes in English only, no event: its page would be a 404.
+        Locs(part).Where(l => l.EndsWith("/news", StringComparison.Ordinal) || l.EndsWith("/recipes", StringComparison.Ordinal)
+                              || l.EndsWith("/events", StringComparison.Ordinal))
+            .ShouldBe(["https://ar.daily.com/ar/news", "https://www.daily.com/en/news", "https://www.daily.com/en/recipes"], ignoreOrder: true);
+        var recipes = part.Root!.Elements(Sm + "url").Single(u => u.Element(Sm + "loc")!.Value == "https://www.daily.com/en/recipes");
+        recipes.Element(Sm + "lastmod")!.Value.ShouldBe("2026-12-03T12:00:00Z");
+        recipes.Elements(Xhtml + "link").Select(l => l.Attribute("hreflang")!.Value).ShouldBe(["en", "x-default"]);
+    }
+
+    [Fact]
+    public async Task A_kind_at_a_section_s_address_is_listed_once()
+    {
+        _lists.Kinds.Add(new("post.news", "sports"));
+
+        var part = await XmlAsync("sitemap-pages.xml");
+
+        Locs(part).Count(l => l == "https://www.daily.com/en/sports").ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Without_tag_pages_no_tag_is_listed()
     {
         var part = await XmlAsync("sitemap-pages.xml", Policy(tagPrefix: null));
@@ -408,6 +437,10 @@ public sealed class SiteFileTests
         public Dictionary<string, SiteListSubject> Concepts { get; } = [];
         public List<SiteListQuery> Asked { get; } = [];
         public bool Down { get; set; }
+        public List<SiteListKindPage> Kinds { get; } = [];
+
+        public Task<IReadOnlyList<SiteListKindPage>> KindsAsync(CancellationToken ct) =>
+            Down ? throw new SiteListsUnavailableException("Content is down.") : Task.FromResult<IReadOnlyList<SiteListKindPage>>(Kinds);
 
         public Task<SiteListPage?> PageAsync(SiteListQuery query, CancellationToken ct)
         {

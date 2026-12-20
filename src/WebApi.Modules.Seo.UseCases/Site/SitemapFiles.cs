@@ -14,7 +14,8 @@ public sealed record SitemapPart(string Path, IReadOnlyList<SitemapUrl> Urls)
 /// <summary>
 /// The sitemap's parts (site-and-crawl.md, "Sitemaps"), from Content's public lists (<see cref="SiteCatalog"/>):
 /// <list type="bullet">
-/// <item><c>sitemap-pages.xml</c>: every language's home page, its section pages and its tag pages (thin tags left out);</item>
+/// <item><c>sitemap-pages.xml</c>: every language's home page, its section pages, its tag pages (thin tags left out)
+/// and the list page of each post kind that has one and has posts in the language;</item>
 /// <item><c>sitemap-posts-{yyyy}-{MM}.xml</c>: the posts that first went live that month (UTC), newest month first; a month
 /// above <see cref="SitemapXml.MaxUrls"/> addresses goes on in <c>…-2.xml</c>, <c>…-3.xml</c> (the pages part too).</item>
 /// </list>
@@ -62,7 +63,7 @@ public sealed partial class SitemapPlan(SiteCatalog catalog)
         return parts;
     }
 
-    /// <summary>The home, section and tag pages of every language.</summary>
+    /// <summary>The home, section, tag and post kind pages of every language.</summary>
     private async Task<IReadOnlyList<SitemapUrl>> PagesAsync(SiteView site, CancellationToken ct)
     {
         var settings = site.Policy.EffectiveSite;
@@ -70,6 +71,8 @@ public sealed partial class SitemapPlan(SiteCatalog catalog)
         var homes = new Dictionary<string, (string Loc, DateTimeOffset? Newest)>(StringComparer.OrdinalIgnoreCase);
         var sections = new List<(string Language, SiteSubjectPage Page, string Loc)>();
         var tags = new List<(string Language, SiteSubjectPage Page, string Loc)>();
+        var kinds = new List<(string Language, SiteSubjectPage Page, string Loc)>();
+        var kindPages = await catalog.KindsAsync(ct);
         foreach (var language in site.Languages)
         {
             var path = $"/{language}/";
@@ -77,6 +80,11 @@ public sealed partial class SitemapPlan(SiteCatalog catalog)
                 homes[language] = (home, (await catalog.PostsAsync(language, ct)).FirstOrDefault()?.FirstPublishedAt);
             foreach (var section in await catalog.SectionsAsync(language, ct))
                 if (Page(site, language, $"/{language}/{section.Slug}") is { } loc) sections.Add((language, section, loc));
+            // A kind's page with no post in the language is a 404: only those with posts.
+            foreach (var kind in kindPages)
+                if ((await catalog.PostsAsync(language, ct)).FirstOrDefault(p => p.PostKind == kind.Key) is { } newest
+                    && Page(site, language, $"/{language}/{kind.UrlPrefix}") is { } loc)
+                    kinds.Add((language, new SiteSubjectPage(kind.Key, kind.Key, kind.UrlPrefix, null, newest.FirstPublishedAt), loc));
             if (tagPrefix is null) continue;
             foreach (var tag in await catalog.TagsAsync(language, settings.ThinTagThreshold, ct))
                 if (Page(site, language, $"/{language}{tagPrefix}/{tag.Slug}") is { } loc) tags.Add((language, tag, loc));
@@ -92,10 +100,12 @@ public sealed partial class SitemapPlan(SiteCatalog catalog)
         }
         urls.AddRange(Subjects(site, sections));
         urls.AddRange(Subjects(site, tags));
-        return urls;
+        urls.AddRange(Subjects(site, kinds));
+        // A kind's URL prefix may also be a section's slug: one address, listed once.
+        return [.. urls.DistinctBy(u => u.Loc)];
     }
 
-    /// <summary>Section or tag pages, each with the same term's or concept's page in the other languages (the first of the site's languages as <c>x-default</c>).</summary>
+    /// <summary>Section, tag or kind pages, each with the same term's, concept's or kind's page in the other languages (the first of the site's languages as <c>x-default</c>).</summary>
     private static IEnumerable<SitemapUrl> Subjects(SiteView site, List<(string Language, SiteSubjectPage Page, string Loc)> pages)
     {
         foreach (var group in pages.GroupBy(p => p.Page.Id, StringComparer.Ordinal))

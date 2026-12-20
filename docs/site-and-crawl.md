@@ -83,7 +83,8 @@ Served by Module.Seo through Site, on the primary host:
 - `/sitemap.xml`: an index of parts by month (split above 50,000 addresses), with `lastmod`, `hreflang` alternates and
   `x-default`, `image:image` and, for video posts, `video:video`;
 - `/sitemap-news.xml`: the last 48 hours (at most 1,000), with the publication name and the post's language;
-- sections, tags (not thin ones) and authors in their own part;
+- sections, tags (not thin ones), authors and post kinds with a list page (in the languages that have such a post) in
+  their own part;
 - Web Stories in their own part;
 - left out: `noindex` posts, posts with a canonical elsewhere, left-out prefixes, untranslated languages.
 

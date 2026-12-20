@@ -55,6 +55,18 @@ public sealed class GatewayTests
     }
 
     [Fact]
+    public async Task The_post_kinds_with_a_list_page_are_read_from_Content()
+    {
+        var lists = new ContentSiteLists(_gateway.Gateway(null), NullLogger<ContentSiteLists>.Instance);
+
+        (await lists.KindsAsync(Ct)).ShouldBeEmpty(); // an older Content without the route
+
+        _gateway.Kinds = """[{ "key": "post.recipe", "urlPrefix": "recipes", "names": { "en": "Recipes" } }]""";
+
+        (await lists.KindsAsync(Ct)).ShouldHaveSingleItem().ShouldBe(new("post.recipe", "recipes"));
+    }
+
+    [Fact]
     public async Task A_caller_who_may_not_read_the_post_gets_not_found()
     {
         (await Posts("Bearer someone-else").GetAsync("42", Ct)).Status.ShouldBe(PostReadStatus.NotFound);
