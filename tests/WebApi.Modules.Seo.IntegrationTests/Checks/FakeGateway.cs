@@ -34,6 +34,9 @@ public sealed class FakeGateway : HttpMessageHandler
     /// <summary>Content's public lists (wave 9a) by path (<c>/api/content/public/lists/en</c>): the first page's JSON as Content writes it.</summary>
     public Dictionary<string, string> Lists { get; } = [];
 
+    /// <summary>Content's post kinds with a list page, as <c>GET /api/content/public/kinds</c> writes them; null: 404.</summary>
+    public string? Kinds { get; set; }
+
     public List<(string Method, string Path, string? Authorization, string? Tenant)> Requests { get; } = [];
 
     /// <summary>The bodies of the display resolve requests, as sent.</summary>
@@ -56,6 +59,11 @@ public sealed class FakeGateway : HttpMessageHandler
         var path = request.RequestUri!.PathAndQuery;
         var authorization = request.Headers.TryGetValues("Authorization", out var a) ? a.Single() : null;
         Requests.Add((request.Method.Method, path, authorization, request.Headers.TryGetValues(TenancyNames.Header, out var t) ? t.Single() : null));
+
+        if (path == "/api/content/public/kinds")
+            return Kinds is null
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Kinds, System.Text.Encoding.UTF8, "application/json") };
 
         if (path.StartsWith("/api/content/posts/", StringComparison.Ordinal))
         {

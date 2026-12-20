@@ -41,6 +41,9 @@ public enum SiteListKind { All, Term, Concept }
 public sealed record SiteListQuery(string Language, SiteListKind Kind = SiteListKind.All, string? Subject = null, int Page = 1,
     int PageSize = SiteCatalog.ListPageSize);
 
+/// <summary>A post kind with a list page (<c>GET /api/content/public/kinds</c>), at <c>/{language}/{UrlPrefix}</c>.</summary>
+public sealed record SiteListKindPage(string Key, string UrlPrefix);
+
 /// <summary>
 /// Content's public lists, anonymous, with the request's tenant (Infrastructure: through the gateway). Null when the
 /// term or concept does not exist (404). Throws <see cref="SiteListsUnavailableException"/> when Content cannot be asked.
@@ -48,6 +51,9 @@ public sealed record SiteListQuery(string Language, SiteListKind Kind = SiteList
 public interface ISiteLists
 {
     Task<SiteListPage?> PageAsync(SiteListQuery query, CancellationToken ct);
+
+    /// <summary>The post kinds that have a list page; none where Content has no such route.</summary>
+    Task<IReadOnlyList<SiteListKindPage>> KindsAsync(CancellationToken ct);
 }
 
 /// <summary>Content (or Taxonomies or Keywords behind it) did not answer: the file answers 503 and Site keeps what it has.</summary>
@@ -92,6 +98,10 @@ public sealed partial class SiteCatalog(ISiteLists lists, ILinkGraphStore graph,
     public async Task<SiteListPage?> PageAsync(SiteListQuery query, CancellationToken ct) =>
         (await CachedAsync($"page:{query.Language}:{query.Kind}:{query.Subject}:{query.Page}:{query.PageSize}", Lifetime,
             async () => new Box<SiteListPage>(await lists.PageAsync(query, ct)))).Value;
+
+    /// <summary>The post kinds that have a list page.</summary>
+    public Task<IReadOnlyList<SiteListKindPage>> KindsAsync(CancellationToken ct) =>
+        CachedAsync("kinds", Lifetime, () => lists.KindsAsync(ct));
 
     /// <summary>The section pages of <paramref name="language"/> that have posts, most posts first.</summary>
     public Task<IReadOnlyList<SiteSubjectPage>> SectionsAsync(string language, CancellationToken ct) =>
