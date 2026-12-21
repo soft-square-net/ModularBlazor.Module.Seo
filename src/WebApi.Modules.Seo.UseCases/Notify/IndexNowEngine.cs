@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Json;
 using soft.square.net.WebApi.Modules.Seo.Core.Notify;
 
@@ -58,13 +59,19 @@ public sealed class IndexNowEngine(IHttpClientFactory http, INotifySecrets secre
 /// The IndexNow key file: <c>/{key}.txt</c> holds the key. Site forwards it like the other crawl files; it answers only for
 /// the tenant's own key and only while IndexNow is on.
 /// </summary>
-public sealed class IndexNowKeyFile(NotifySettingsReader reader) : Site.ISiteFile
+/// <remarks>
+/// It takes the service provider, not the reader: the reader lists the site files (for their sitemap addresses) and this
+/// is one of them, so asking for the reader in the constructor makes a cycle that overflows the module's scope.
+/// </remarks>
+public sealed class IndexNowKeyFile(IServiceProvider services) : Site.ISiteFile
 {
+    private NotifySettingsReader Reader => services.GetRequiredService<NotifySettingsReader>();
+
     public bool Serves(string path) => System.Text.RegularExpressions.Regex.IsMatch(path, "^[0-9a-f]{32}\\.txt$");
 
     public async Task<Site.SiteFile?> ServeAsync(Site.SiteRequest request, CancellationToken ct)
     {
-        var key = await reader.IndexNowKeyAsync(ct);
+        var key = await Reader.IndexNowKeyAsync(ct);
         return key is not null && request.Path == key + ".txt" ? new Site.SiteFile("text/plain; charset=utf-8", key, 3600) : null;
     }
 }
