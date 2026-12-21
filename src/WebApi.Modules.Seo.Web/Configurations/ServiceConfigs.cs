@@ -54,6 +54,10 @@ public static class ServiceConfigs
         services.AddIntegrationHandler<soft.square.net.WebApi.Modules.Seo.UseCases.Site.WithdrawnAssetHandler>(
             soft.square.net.Content.Contracts.ContentEventTypes.PostUpdated);
 
+        // Search engines are told about the same events (IndexNow, Google's Search Console): after the link graph's handler.
+        foreach (var pattern in SeoEvents.Subscriptions)
+            services.AddIntegrationHandler<soft.square.net.WebApi.Modules.Seo.UseCases.Notify.NotifyEventHandler>(pattern);
+
         // Wave 7b: the keyword suggestions. The cheap sources are this module's providers of the platform's
         // IKeywordSuggester (declared in the manifest); the service asks every module's through the host's
         // IKeywordSuggesters, merges and keeps the answers.

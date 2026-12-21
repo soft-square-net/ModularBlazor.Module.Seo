@@ -1,0 +1,250 @@
+@page "/seo/search-engines"
+@inherits SeoPageBase
+
+@*
+  Telling search engines when a post changes. The module always makes the sitemaps and the news sitemap again the moment a
+  post changes; here the tenant also chooses who is told: IndexNow engines, and Google through Search Console (the
+  sitemaps) or, only for job and livestream pages, its Indexing API. Keys are write-only: this page never shows them.
+  Needs seo.notify (the API checks it as well).
+*@
+
+<PageHeader Title="@L["Search engines"]" />
+
+<div class="mud-container seo-page">
+  <header class="seo-header">
+    <p class="mud-typography mud-typography-body1 seo-muted">
+      @L["When a post is published, changed, moved or taken down, the sitemaps are made again at once. Here you choose who is also told, and see what was sent and what each engine answered."]
+    </p>
+  </header>
+
+  <PageNotices Error="@Error" />
+
+  @if (!CanNotify)
+  {
+    <p class="mud-typography mud-typography-body2 seo-alert" role="status">@L["This page needs the permission seo.notify."]</p>
+  }
+  else if (_form is not null)
+  {
+    <section class="mud-paper mud-elevation-1 seo-card">
+      <h2 class="mud-typography mud-typography-h6">@L["What is sent"]</h2>
+      <label class="seo-check"><input type="checkbox" @bind="_form.Enabled" /> @L["Tell search engines when a post changes"]</label>
+      <div class="seo-grid">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-n-wait">@L["Wait before sending (seconds)"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense"><input id="seo-n-wait" type="number" min="0" max="3600" class="mud-input-slot" dir="ltr" @bind="_form.DebounceSeconds" /></div>
+          <div class="mud-input-helper-text">@L["Edits within this time are sent together, once."]</div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-n-site">@L["Site address"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense"><input id="seo-n-site" class="mud-input-slot" dir="ltr" maxlength="500" placeholder="https://news.example.com" @bind="_form.SiteUrl" /></div>
+          <div class="mud-input-helper-text">@L["Leave empty to use the publication profile's main host."]@(_settings?.SiteBase is { } b ? " " + b : "")</div>
+        </div>
+      </div>
+
+      <h3 class="mud-typography mud-typography-subtitle1">@L["IndexNow (Bing, Yandex, Naver, Seznam, Yep)"]</h3>
+      <label class="seo-check"><input type="checkbox" @bind="_form.IndexNow" /> @L["Send the changed addresses to IndexNow"]</label>
+      @if (_form.IndexNow)
+      {
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-n-in">@L["IndexNow address (optional)"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense"><input id="seo-n-in" class="mud-input-slot" dir="ltr" maxlength="500" placeholder="https://api.indexnow.org/indexnow" @bind="_form.IndexNowEndpoint" /></div>
+        </div>
+        @if (_settings?.IndexNowKeyFile is { } keyFile)
+        {
+          <p class="mud-typography mud-typography-caption seo-muted">@L["The key file the engines check:"] <code dir="ltr">@keyFile</code></p>
+        }
+        else
+        {
+          <p class="mud-typography mud-typography-caption seo-muted">@L["A key is made when you save; the site then serves it as a text file."]</p>
+        }
+      }
+
+      <h3 class="mud-typography mud-typography-subtitle1">Google</h3>
+      <p class="mud-typography mud-typography-body2 seo-muted">
+        @L["Google no longer takes a sitemap ping. Search Console submits the sitemaps and the news sitemap again, which is how Google learns they changed; it does not index a single page at once. Add the service account's e-mail as an owner of the site in Search Console first."]
+      </p>
+      <label class="seo-check"><input type="checkbox" @bind="_form.SearchConsole" /> @L["Submit the sitemaps through Search Console"]</label>
+      @if (_form.SearchConsole)
+      {
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-n-prop">@L["Search Console property (optional)"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense"><input id="seo-n-prop" class="mud-input-slot" dir="ltr" maxlength="500" placeholder="sc-domain:example.com" @bind="_form.SearchConsoleProperty" /></div>
+        </div>
+      }
+      <label class="seo-check"><input type="checkbox" @bind="_form.IndexingApi" /> @L["Use Google's Indexing API"]</label>
+      @if (_form.IndexingApi)
+      {
+        <p class="mud-typography mud-typography-body2 seo-alert" role="note">
+          @L["Google allows the Indexing API only for job posting and livestream pages. For news pages it is not supported: leave it off unless the site has such pages."]
+        </p>
+      }
+      @if (_form.SearchConsole || _form.IndexingApi)
+      {
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="seo-n-key">@L["Service account key (JSON)"]</label>
+          <div class="mud-input-wrapper mud-input-wrapper--dense">
+            <textarea id="seo-n-key" class="mud-input-slot" dir="ltr" rows="4" autocomplete="off" spellcheck="false" @bind="_key"></textarea>
+          </div>
+          <div class="mud-input-helper-text">
+            @if (_settings is { HasGoogleCredential: true })
+            {
+              @(L["A key is saved for"] + " ") <code dir="ltr">@_settings.GoogleAccount</code> @(" " + L["Paste a new one to replace it. It is never shown again."])
+            }
+            else
+            {
+              @L["Paste the whole file. It is kept as a secret and never shown again."]
+            }
+          </div>
+        </div>
+        @if (_settings is { HasGoogleCredential: true })
+        {
+          <label class="seo-check"><input type="checkbox" @bind="_form.ClearGoogleCredential" /> @L["Forget the saved key"]</label>
+        }
+      }
+
+      <div class="seo-actions">
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync" disabled="@Busy">@L["Save"]</button>
+      </div>
+    </section>
+
+    <section class="mud-paper mud-elevation-1 seo-card">
+      <div class="seo-actions">
+        <h2 class="mud-typography mud-typography-h6 seo-grow">@L["What was sent"]</h2>
+        <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-small" @onclick="() => SendNowAsync(null, false)" disabled="@Busy">@L["Send now"]</button>
+        @if (_settings is { SearchConsole: true })
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => SendNowAsync(null, true)" disabled="@Busy">@L["Submit the sitemaps now"]</button>
+        }
+        <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="LoadLogAsync" disabled="@Busy">@L["Refresh"]</button>
+      </div>
+      @if (_log is { Items.Count: 0 })
+      {
+        <p class="mud-typography mud-typography-body2 seo-muted">@L["Nothing was sent yet."]</p>
+      }
+      else if (_log is not null)
+      {
+        <div class="seo-table-scroll">
+          <table class="seo-table">
+            <thead>
+              <tr><th>@L["When"]</th><th>@L["Engine"]</th><th>@L["State"]</th><th>@L["What changed"]</th><th>@L["Answer"]</th><th></th></tr>
+            </thead>
+            <tbody>
+              @foreach (var batch in _log.Items)
+              {
+                <tr>
+                  <td dir="ltr">@((batch.AttemptedAt ?? batch.CreatedAt).ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</td>
+                  <td>@EngineName(batch.Engine)</td>
+                  <td>@StateName(batch.State)@(batch.State == "pending" ? " (" + batch.DueAt.ToLocalTime().ToString("HH:mm:ss") + ")" : "")</td>
+                  <td>
+                    @batch.Reason
+                    @if (batch.Updated.Count + batch.Deleted.Count > 0)
+                    {
+                      <div class="seo-muted" dir="ltr">@(batch.Updated.Count + batch.Deleted.Count) @L["address(es)"]: @string.Join(", ", batch.Updated.Concat(batch.Deleted).Take(3))@(batch.Updated.Count + batch.Deleted.Count > 3 ? ", …" : "")</div>
+                    }
+                  </td>
+                  <td dir="auto">@batch.Answer</td>
+                  <td>
+                    @if (batch.State != "sent")
+                    {
+                      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => SendNowAsync(batch.Id, false)" disabled="@Busy">@L["Send now"]</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="seo-actions">
+          <span class="seo-muted">@string.Format(L["{0} notifications"], _log.Total)</span>
+          @if (_pageNumber > 1)
+          {
+            <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => GoAsync(_pageNumber - 1)" disabled="@Busy">@L["Previous"]</button>
+          }
+          @if (_pageNumber * PageSize < _log.Total)
+          {
+            <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => GoAsync(_pageNumber + 1)" disabled="@Busy">@L["Next"]</button>
+          }
+        </div>
+      }
+    </section>
+  }
+  else if (Busy)
+  {
+    <p class="mud-typography mud-typography-body2 seo-muted">@L["Loading…"]</p>
+  }
+</div>
+
+@code {
+  private const int PageSize = 20;
+
+  private NotifySettingsDto? _settings;
+  private NotifySettingsInput? _form;
+  private string? _key;
+  private NotifyLogPage? _log;
+  private int _pageNumber = 1;
+
+  private bool CanNotify => Permissions.Has("seo.notify");
+
+  private string EngineName(string engine) => engine switch
+  {
+    "indexnow" => "IndexNow",
+    "searchconsole" => "Search Console",
+    "indexingapi" => "Indexing API",
+    _ => engine
+  };
+
+  private string StateName(string state) => state switch
+  {
+    "pending" => L["Waiting"],
+    "sent" => L["Sent"],
+    "failed" => L["Failed"],
+    "skipped" => L["Skipped"],
+    _ => state
+  };
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender && CanNotify)
+    {
+      await LoadSettingsAsync();
+      await LoadLogAsync();
+    }
+  }
+
+  private Task LoadSettingsAsync() => RunAsync(async () =>
+  {
+    _settings = await Api.GetNotifySettingsAsync();
+    _form = new NotifySettingsInput
+    {
+      Enabled = _settings.Enabled, DebounceSeconds = _settings.DebounceSeconds, SiteUrl = _settings.SiteUrl, IndexNow = _settings.IndexNow,
+      IndexNowEndpoint = _settings.IndexNowEndpoint, SearchConsole = _settings.SearchConsole,
+      SearchConsoleProperty = _settings.SearchConsoleProperty, IndexingApi = _settings.IndexingApi
+    };
+    _key = null;
+  });
+
+  private Task LoadLogAsync() => RunAsync(async () => _log = await Api.ListNotifyLogAsync(null, _pageNumber, PageSize));
+
+  private Task GoAsync(int page)
+  {
+    _pageNumber = page;
+    return LoadLogAsync();
+  }
+
+  private async Task SaveAsync()
+  {
+    if (_form is null) return;
+    _form.GoogleCredentialJson = string.IsNullOrWhiteSpace(_key) ? null : _key.Trim();
+    await RunAsync(async () =>
+    {
+      _settings = await Api.SaveNotifySettingsAsync(_form);
+      await MudTail.ToastAsync(L["Saved."], "success");
+    }, then: LoadSettingsAsync);
+  }
+
+  private Task SendNowAsync(int? batchId, bool sitemaps) => RunAsync(async () =>
+  {
+    var result = await Api.SendNotifyNowAsync(new SendNowInput { BatchId = batchId, Sitemaps = sitemaps });
+    await MudTail.ToastAsync(string.Format(L["{0} notifications handled."], result.Sent.Count), "success");
+  }, then: LoadLogAsync);
+}

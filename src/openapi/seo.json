@@ -193,6 +193,135 @@
         }
       }
     },
+    "/api/seo/notify/settings": {
+      "get": {
+        "tags": [
+          "Notify"
+        ],
+        "summary": "The tenant's notification settings (no secrets).",
+        "operationId": "Seo_GetNotifySettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotifySettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Notify"
+        ],
+        "summary": "Save the notification settings.",
+        "operationId": "Seo_SaveNotifySettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotifySettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotifySettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/notify/log": {
+      "get": {
+        "tags": [
+          "Notify"
+        ],
+        "summary": "The notifications to search engines, newest first.",
+        "operationId": "Seo_ListNotifyLog",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotifyLogPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seo/notify/send-now": {
+      "post": {
+        "tags": [
+          "Notify"
+        ],
+        "summary": "Send the waiting notifications to the search engines now.",
+        "operationId": "Seo_SendNotifyNow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendNowInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendNowResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/seo/rules": {
       "get": {
         "tags": [
@@ -1589,6 +1718,272 @@
           }
         }
       },
+      "NotifyBatchDto": {
+        "required": [
+          "id",
+          "engine",
+          "trigger",
+          "state",
+          "reason",
+          "updated",
+          "deleted",
+          "createdAt",
+          "dueAt",
+          "attemptedAt",
+          "attempts",
+          "httpStatus",
+          "answer"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "deleted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "attemptedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "httpStatus": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "answer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "NotifyLogPage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotifyBatchDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NotifySettingsDto": {
+        "required": [
+          "enabled",
+          "debounceSeconds",
+          "siteUrl",
+          "indexNow",
+          "indexNowEndpoint",
+          "hasIndexNowKey",
+          "indexNowKeyFile",
+          "searchConsole",
+          "searchConsoleProperty",
+          "indexingApi",
+          "hasGoogleCredential",
+          "googleAccount",
+          "siteBase",
+          "sitemaps",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "debounceSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "siteUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "indexNow": {
+            "type": "boolean"
+          },
+          "indexNowEndpoint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasIndexNowKey": {
+            "type": "boolean"
+          },
+          "indexNowKeyFile": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "searchConsole": {
+            "type": "boolean"
+          },
+          "searchConsoleProperty": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "indexingApi": {
+            "type": "boolean"
+          },
+          "hasGoogleCredential": {
+            "type": "boolean"
+          },
+          "googleAccount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "siteBase": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sitemaps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "NotifySettingsInput": {
+        "required": [
+          "enabled",
+          "debounceSeconds",
+          "siteUrl",
+          "indexNow",
+          "indexNowEndpoint",
+          "searchConsole",
+          "searchConsoleProperty",
+          "indexingApi",
+          "googleCredentialJson",
+          "clearGoogleCredential"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "debounceSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "siteUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "indexNow": {
+            "type": "boolean"
+          },
+          "indexNowEndpoint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "searchConsole": {
+            "type": "boolean"
+          },
+          "searchConsoleProperty": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "indexingApi": {
+            "type": "boolean"
+          },
+          "googleCredentialJson": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clearGoogleCredential": {
+            "type": "boolean"
+          }
+        }
+      },
       "OrphanDto": {
         "required": [
           "postId",
@@ -2528,6 +2923,39 @@
           }
         }
       },
+      "SendNowInput": {
+        "required": [
+          "batchId",
+          "sitemaps"
+        ],
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "sitemaps": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SendNowResult": {
+        "required": [
+          "sent"
+        ],
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotifyBatchDto"
+            }
+          }
+        }
+      },
       "SeoLevel": {
         "enum": [
           "off",
@@ -2963,6 +3391,9 @@
   "tags": [
     {
       "name": "Policy"
+    },
+    {
+      "name": "Notify"
     },
     {
       "name": "Rules"
