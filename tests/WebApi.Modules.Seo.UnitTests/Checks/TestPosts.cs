@@ -27,7 +27,7 @@ namespace soft.square.net.WebApi.Modules.Seo.Tests.Checks;
 /// </summary>
 public static class TestPosts
 {
-    public static readonly string[] Blocks = ["block.heading", "block.paragraph", "block.image", "block.section"];
+    public static readonly string[] Blocks = ["block.heading", "block.paragraph", "block.image", "block.video", "block.gallery", "block.section"];
 
     private static RenderProperty P(string key, PropertyKind kind, string? schema = null) => new(key, key, kind, false, schema);
 
@@ -56,6 +56,11 @@ public static class TestPosts
         catalog.Add(new RenderField("block.paragraph", 1, "Paragraph", "WebPageElement", [P("text", PropertyKind.RichText, "text")]));
         catalog.Add(new RenderField("block.image", 1, "Image", "ImageObject",
             [P("image", PropertyKind.Asset, "contentUrl"), P("alt", PropertyKind.Text, "description"), P("caption", PropertyKind.Text, "caption")]));
+        catalog.Add(new RenderField("block.video", 1, "Video", "VideoObject",
+            [P("video", PropertyKind.Asset, "contentUrl"), P("title", PropertyKind.Text, "name"), P("description", PropertyKind.Text, "description"),
+             P("thumbnail", PropertyKind.Asset, "thumbnailUrl"), P("uploadDate", PropertyKind.DateTime, "uploadDate")]));
+        catalog.Add(new RenderField("block.gallery", 1, "Gallery", "ImageGallery", [P("title", PropertyKind.Text, "name")],
+            [new RenderChildRule("block.image", 1)]));
         catalog.Add(new RenderField("block.section", 1, "Section", "WebPageElement", [P("heading", PropertyKind.Text, "headline")],
             [.. Blocks.Select(b => new RenderChildRule(b, 1))]));
         return catalog;
@@ -96,6 +101,19 @@ public static class TestPosts
     public static SourceNode ImageBlock(string id, string image, string? alt, string? caption = null) =>
         new(id, "block.image", 1, J(new Dictionary<string, string?> { ["image"] = image, ["alt"] = alt, ["caption"] = caption }
             .Where(e => e.Value is not null).ToDictionary()), default, null);
+
+    public static SourceNode VideoBlock(string id, string thumbnail) =>
+        new(id, "block.video", 1, J(new
+        {
+            video = "vid-1",
+            title = "Inside the new stations",
+            description = "A walk through the first stations of the line.",
+            thumbnail,
+            uploadDate = "2026-11-30T08:00:00+02:00"
+        }), default, null);
+
+    public static SourceNode Gallery(string id, params SourceNode[] images) =>
+        new(id, "block.gallery", 1, J(new { title = "The line in pictures" }), default, images);
 
     public static SourceNode Section(string id, string heading, params SourceNode[] children) =>
         new(id, "block.section", 1, J(new { heading }), default, children);

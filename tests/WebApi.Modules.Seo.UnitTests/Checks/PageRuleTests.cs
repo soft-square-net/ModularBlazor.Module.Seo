@@ -207,6 +207,37 @@ public class PageRuleTests
     }
 
     [Theory]
+    [InlineData("en")]
+    [InlineData("ar")]
+    public async Task A_video_thumbnail_needs_no_alternative_text(string culture)
+    {
+        // The player's poster: the page never draws it as an image, and the block has no value to write its text in.
+        var result = await CheckAsync(Post(GoodValues(culture),
+            [.. GoodBody(culture), VideoBlock("v1", "img-body"), Section("s1", culture == "ar" ? "الفيديو" : "Video", VideoBlock("v2", "img-mid"))]));
+
+        Of(result, "image-alt").ShouldBeEmpty();
+        result.Passed.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_video_thumbnail_is_not_judged_by_the_alternative_text_storage_has()
+    {
+        _sources.Images["img-mid"] = Image("img-mid", 1000, 560, alt: "IMG_2041.jpg");
+
+        Of(await CheckAsync(Post(GoodValues(), [.. GoodBody(), VideoBlock("v1", "img-mid")])), "image-alt-quality").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_gallery_image_without_alternative_text_blocks_beside_a_video()
+    {
+        var result = await CheckAsync(Post(GoodValues(),
+            [.. GoodBody(), VideoBlock("v1", "img-mid"), Gallery("g1", ImageBlock("i2", "img-body", "A ticket hall"), ImageBlock("i3", "img-mid", alt: null))]));
+
+        One(result, "image-alt").Where.ShouldBe(new CheckWhereDto("i3", "alt", "en"));
+        result.Passed.ShouldBeFalse();
+    }
+
+    [Theory]
     [InlineData("IMG_2041.jpg", "file's name")]
     [InlineData("img-body", "file's name")]
     [InlineData("Image of a train at the platform", "starts by saying")]
