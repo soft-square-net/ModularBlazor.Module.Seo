@@ -26,14 +26,15 @@ public static partial class PostImages
     /// <summary>
     /// The images of the post's blocks, in order: every file value Storage knows as an image, or any file value of an image
     /// field (<c>ImageObject</c>) when Storage did not answer. Their alternative text is what the page shows: the block's
-    /// own (<c>alt</c>, <c>{key}Alt</c>), else Storage's.
+    /// own (<c>alt</c>, <c>{key}Alt</c>), else Storage's. A video's or a recording's poster is not one of them
+    /// (<see cref="IsPoster"/>).
     /// </summary>
     public static IEnumerable<PostImage> InBlocks(CheckContext c)
     {
         foreach (var node in Walk(c.Tree.Children ?? [], 1))
         {
             if (c.Catalog.Field(node.Field, node.FieldVersion) is not { } field) continue;
-            foreach (var p in field.Properties.Where(p => p.Kind == PropertyKind.Asset))
+            foreach (var p in field.Properties.Where(p => p.Kind == PropertyKind.Asset && !IsPoster(field, p)))
             {
                 if (CheckContext.IdOf(node.Content, p.Key) is not { } id) continue;
                 var info = c.Sources.Images?.GetValueOrDefault(id);
@@ -45,6 +46,14 @@ public static partial class PostImages
             }
         }
     }
+
+    /// <summary>
+    /// The <c>thumbnailUrl</c> of a <c>VideoObject</c> or an <c>AudioObject</c>: the player's poster and the JSON-LD's
+    /// thumbnail. The page does not show it as an image, so it has no alternative text; the player is named by its title.
+    /// </summary>
+    private static bool IsPoster(RenderField field, RenderProperty p) =>
+        p.SchemaProperty == "thumbnailUrl"
+        && (field.SchemaType.EndsWith("VideoObject", StringComparison.Ordinal) || field.SchemaType.EndsWith("AudioObject", StringComparison.Ordinal));
 
     private static IEnumerable<RenderContent> Walk(IEnumerable<RenderContent> nodes, int depth)
     {
@@ -92,7 +101,7 @@ public sealed class LeadImageAlt : IPageRule
     }
 }
 
-/// <summary><c>image-alt</c>: every image of the post's blocks has alternative text.</summary>
+/// <summary><c>image-alt</c>: every image of the post's blocks has alternative text (a video's poster needs none).</summary>
 public sealed class ImageAltRequired : IPageRule
 {
     public string Key => "image-alt";

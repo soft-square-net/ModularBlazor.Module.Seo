@@ -106,7 +106,7 @@ decides what that means); a legacy post passes.
 | `description-required` | blocks | The post has a description |
 | `description-length` | warning | 50–160 characters (Arabic 60–200) and at most 920 px at 13 px |
 | `lead-image-alt` | blocks | The lead image has alternative text |
-| `image-alt` | blocks | Every image in the body has alternative text (its own, else Storage's) |
+| `image-alt` | blocks | Every image in the body has alternative text (its own, else Storage's); a video's thumbnail needs none, as it is the player's poster |
 | `image-alt-quality` | warning | Not the file name, at most 125 characters, not "image of" / "صورة", not the caption again |
 | `lead-image-min-width` | blocks | The lead image is at least 696 px wide |
 | `lead-image-width` | warning | The lead image is at least 1200 px wide |
