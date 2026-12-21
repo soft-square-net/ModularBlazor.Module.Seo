@@ -122,8 +122,10 @@ public partial class TextsAndStylesTests
     {
         var links = typeof(SeoPageBase).Assembly.GetCustomAttributes<MenuLinkAttribute>().ToList();
 
-        links.Select(l => l.Href).ShouldBe(["seo/policy", "seo/profile", "seo/site", "seo/redirects"], ignoreOrder: true);
-        links.ShouldAllBe(l => l.Permissions!.SequenceEqual(new[] { "seo.policy" }));
+        links.Select(l => l.Href).ShouldBe(["seo/policy", "seo/profile", "seo/site", "seo/redirects", "seo/search-engines"], ignoreOrder: true);
+        // The Search engines page is for those who may tell search engines (seo.notify); the others are for the policy's.
+        links.Where(l => l.Href != "seo/search-engines").ShouldAllBe(l => l.Permissions!.SequenceEqual(new[] { "seo.policy" }));
+        links.Single(l => l.Href == "seo/search-engines").Permissions.ShouldBe(["seo.notify"]);
     }
 
     [Fact]
@@ -163,6 +165,6 @@ public partial class TextsAndStylesTests
             .SelectMany(t => t.GetCustomAttributes<Microsoft.AspNetCore.Components.RouteAttribute>())
             .Select(r => r.Template).ToList();
 
-        routes.ShouldBe(["/seo/policy", "/seo/profile", "/seo/site", "/seo/redirects"], ignoreOrder: true);
+        routes.ShouldBe(["/seo/policy", "/seo/profile", "/seo/site", "/seo/redirects", "/seo/search-engines"], ignoreOrder: true);
     }
 }

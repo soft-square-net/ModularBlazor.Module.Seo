@@ -341,6 +341,145 @@ namespace soft.square.net.WebApi.Modules.Seo.Infrastructure.Data.Migrations.Orac
                     b.ToTable("seo_links", (string)null);
                 });
 
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Seo.Core.Notify.NotifyBatch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Answer")
+                        .HasMaxLength(1000)
+                        .HasColumnType("NVARCHAR2(1000)");
+
+                    b.Property<DateTimeOffset?>("AttemptedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("Deleted")
+                        .IsRequired()
+                        .HasColumnType("NCLOB");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("Engine")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("NVARCHAR2(40)");
+
+                    b.Property<int?>("HttpStatus")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("NVARCHAR2(200)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<string>("Updated")
+                        .IsRequired()
+                        .HasColumnType("NCLOB");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CreatedAt");
+
+                    b.HasIndex("TenantId", "State", "DueAt");
+
+                    b.ToTable("seo_notify_log", (string)null);
+                });
+
+            modelBuilder.Entity("soft.square.net.WebApi.Modules.Seo.Core.Notify.NotifySettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DebounceSeconds")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<string>("GoogleAccount")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<string>("GoogleCredentialRef")
+                        .HasMaxLength(4000)
+                        .HasColumnType("NCLOB");
+
+                    b.Property<bool>("IndexNow")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<string>("IndexNowEndpoint")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<string>("IndexNowKeyRef")
+                        .HasMaxLength(4000)
+                        .HasColumnType("NCLOB");
+
+                    b.Property<bool>("IndexingApi")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<bool>("SearchConsole")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<string>("SearchConsoleProperty")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<string>("SiteUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("seo_notify_settings", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate.PolicyVersion", b =>
                 {
                     b.Property<int>("Id")

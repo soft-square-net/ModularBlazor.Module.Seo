@@ -2,6 +2,7 @@ using Carter;
 using Checks = soft.square.net.WebApi.Modules.Seo.Web.Checks;
 using Links = soft.square.net.WebApi.Modules.Seo.Web.Links;
 using Policy = soft.square.net.WebApi.Modules.Seo.Web.Policy;
+using Notify = soft.square.net.WebApi.Modules.Seo.Web.Notify;
 using Redirects = soft.square.net.WebApi.Modules.Seo.Web.Redirects;
 using Rules = soft.square.net.WebApi.Modules.Seo.Web.Rules;
 using Site = soft.square.net.WebApi.Modules.Seo.Web.Site;
@@ -26,6 +27,13 @@ public sealed class SeoRoutes : ICarterModule
         Policy.Resolve.Map(policy);
         Policy.ListVersions.Map(policy);
         Policy.GetVersion.Map(policy);
+
+        // Telling search engines when a post changes (IndexNow, Google's Search Console): settings, the log, send now.
+        var notify = app.MapGroup("/notify").WithTags("Notify").AddEndpointFilter<SeoProblemsFilter>();
+        Notify.GetNotifySettings.Map(notify);
+        Notify.SaveNotifySettings.Map(notify);
+        Notify.ListNotifyLog.Map(notify);
+        Notify.SendNotifyNow.Map(notify);
 
         var rules = app.MapGroup("/rules").WithTags("Rules").AddEndpointFilter<SeoProblemsFilter>();
         Rules.List.Map(rules);

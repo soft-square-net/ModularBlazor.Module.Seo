@@ -4,6 +4,9 @@ using soft.square.net.WebApi.Data;
 using soft.square.net.DynamicFields.Rendering.Catalog;
 using soft.square.net.WebApi.Modules.Seo.Infrastructure.Data;
 using soft.square.net.WebApi.Modules.Seo.Infrastructure.Http;
+using soft.square.net.WebApi.Modules.Seo.Infrastructure.Notify;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Notify;
+using Microsoft.Extensions.Hosting;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Links;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
@@ -70,6 +73,23 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<ISiteFile, SitemapPartFile>();
         services.AddScoped<ISiteFile, FeedFile>();
         services.AddScoped<ISiteFile, LlmsTxtFile>();
+
+        // Telling search engines when a post changes: IndexNow, Google's Search Console API and (off by default) its
+        // Indexing API. The queue and log are the module's tables; the job sends them in the background, per tenant.
+        services.AddHttpClient(IndexNowEngine.ClientName, http => http.Timeout = TimeSpan.FromSeconds(30));
+        services.AddSingleton<INotifySecrets, VaultNotifySecrets>();
+        services.AddScoped<NotifySettingsReader>();
+        services.AddScoped<NotifyRecorder>();
+        services.AddScoped<NotifySender>();
+        services.AddScoped<INotifyEngine, IndexNowEngine>();
+        services.AddScoped<INotifyEngine, SearchConsoleEngine>();
+        services.AddScoped<INotifyEngine, IndexingApiEngine>();
+        services.AddScoped<ISiteFile, IndexNowKeyFile>();
+        services.AddSingleton<NotifyTenants>();
+        services.AddSingleton<ITenantInitializer>(sp => sp.GetRequiredService<NotifyTenants>());
+        services.AddSingleton<INotifyLock, TenantDatabaseNotifyLock>();
+        services.AddSingleton<NotifyClock>();
+        services.AddHostedService(sp => sp.GetRequiredService<NotifyClock>());
         return services;
     }
 }

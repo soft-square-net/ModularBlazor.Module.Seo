@@ -16,6 +16,8 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
     Permissions = new[] { "seo.policy" })]
 [assembly: MenuLink("site", "Site and crawlers", "seo/site", Parent = "seo", Icon = "globe", Order = 30,
     Permissions = new[] { "seo.policy" })]
+[assembly: MenuLink("search-engines", "Search engines", "seo/search-engines", Parent = "seo", Icon = "send", Order = 50,
+    Permissions = new[] { "seo.notify" })]
 [assembly: MenuLink("redirects", "Redirects", "seo/redirects", Parent = "seo", Icon = "external-link", Order = 40,
     Permissions = new[] { "seo.policy" })]
 

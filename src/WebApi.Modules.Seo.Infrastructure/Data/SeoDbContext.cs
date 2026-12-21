@@ -4,6 +4,7 @@ using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Data.Messaging;
 using soft.square.net.WebApi.Modules.Seo.Core.LinkGraph;
+using soft.square.net.WebApi.Modules.Seo.Core.Notify;
 using soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
 using soft.square.net.WebApi.Modules.Seo.Core.Site;
 using soft.square.net.WebApi.Modules.Seo.Core.Suggestions;
@@ -49,6 +50,11 @@ public sealed class SeoDbContext(DbContextOptions<SeoDbContext> options, ITenant
     /// <summary>The site's manual redirects (phase 3).</summary>
     public DbSet<Redirect> Redirects => Set<Redirect>();
 
+    /// <summary>What search engines are told when a post changes: the tenant's settings, and the queue and log of notifications.</summary>
+    public DbSet<NotifySettings> NotifySettings => Set<NotifySettings>();
+
+    public DbSet<NotifyBatch> NotifyLog => Set<NotifyBatch>();
+
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
@@ -60,6 +66,8 @@ public sealed class SeoDbContext(DbContextOptions<SeoDbContext> options, ITenant
             modelBuilder.Entity<PolicyVersion>().Property(v => v.Document).HasColumnType("NCLOB");
             modelBuilder.Entity<OutboxMessage>().Property(m => m.Envelope).HasColumnType("NCLOB");
             modelBuilder.Entity<StoredSuggestions>().Property(s => s.Answers).HasColumnType("NCLOB");
+            modelBuilder.Entity<NotifyBatch>().Property(b => b.Updated).HasColumnType("NCLOB");
+            modelBuilder.Entity<NotifyBatch>().Property(b => b.Deleted).HasColumnType("NCLOB");
         }
     }
 }

@@ -135,5 +135,16 @@
   "A section or tag page needs its name in the language (name).": "تحتاج صفحة القسم أو الوسم إلى اسمها باللغة (name).",
   "name is at most 500 characters, description 2000.": "name بحد أقصى 500 حرف، وdescription بحد أقصى 2000.",
   "Module.Seo serves no '/{0}'.": "لا تقدّم Module.Seo الملف '/{0}'.",
-  "There is no '/{0}' on this site.": "لا يوجد '/{0}' في هذا الموقع."
+  "There is no '/{0}' on this site.": "لا يوجد '/{0}' في هذا الموقع.",
+  "Send the settings.": "أرسل الإعدادات.",
+  "Google needs a service account key: paste the JSON file Google gave you.": "يحتاج Google إلى مفتاح حساب خدمة: الصق ملف JSON الذي أعطاك إياه Google.",
+  "There is no notification {0}.": "لا يوجد إشعار رقم {0}.",
+  "Switch notifications and Search Console on to submit the sitemaps.": "فعّل الإشعارات وSearch Console لإرسال خرائط الموقع.",
+  "The wait before sending is between 0 and 3600 seconds.": "مدة الانتظار قبل الإرسال بين 0 و3600 ثانية.",
+  "The site's address must be an http(s) address, such as https://news.example.com.": "يجب أن يكون عنوان الموقع عنوان http(s) مثل https://news.example.com.",
+  "The IndexNow endpoint must be an http(s) address, such as https://news.example.com.": "يجب أن تكون نقطة IndexNow عنوان http(s) مثل https://api.indexnow.org/indexnow.",
+  "The Search Console property must be an http(s) address, such as https://news.example.com.": "يجب أن تكون خاصية Search Console عنوان http(s) أو sc-domain:example.com.",
+  "The Search Console property is an address (https://news.example.com/) or sc-domain:example.com.": "خاصية Search Console هي عنوان (https://news.example.com/) أو sc-domain:example.com.",
+  "This is not a Google service account key: it needs type service_account, client_email and private_key.": "هذا ليس مفتاح حساب خدمة من Google: يلزم أن يحتوي على type وهو service_account، وclient_email وprivate_key.",
+  "The service account key could not be read. Paste the whole JSON file Google gave you.": "تعذّرت قراءة مفتاح حساب الخدمة. الصق ملف JSON كاملاً كما أعطاك إياه Google."
 }
