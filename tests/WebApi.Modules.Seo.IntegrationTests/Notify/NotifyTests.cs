@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Ardalis.Specification.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -546,7 +547,9 @@ public sealed class NotifyTests : IDisposable
         await using var context = _database.For("acme");
         var tenant = Substitute.For<ITenantContext>();
         tenant.TenantId.Returns("acme");
-        var file = new IndexNowKeyFile(new NotifySettingsReader(new EfRepository<NotifySettings>(context), _secrets, null!, tenant, []));
+        var file = new IndexNowKeyFile(new ServiceCollection()
+            .AddSingleton(new NotifySettingsReader(new EfRepository<NotifySettings>(context), _secrets, null!, tenant, []))
+            .BuildServiceProvider());
 
         file.Serves("0123456789abcdef0123456789abcdef.txt").ShouldBeTrue();
         file.Serves("robots.txt").ShouldBeFalse();
@@ -554,5 +557,23 @@ public sealed class NotifyTests : IDisposable
         var served = await file.ServeAsync(new SiteRequest("0123456789abcdef0123456789abcdef.txt", null!, true, null), Ct);
         served!.Body.ShouldBe("0123456789abcdef0123456789abcdef");
         (await file.ServeAsync(new SiteRequest("ffffffffffffffffffffffffffffffff.txt", null!, true, null), Ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public void The_key_file_and_the_reader_that_lists_the_site_files_do_not_wait_on_each_other()
+    {
+        // The reader takes every site file, the key file is one of them: building either must not loop.
+        var services = new ServiceCollection()
+            .AddSingleton(Substitute.For<ITenantContext>())
+            .AddSingleton<INotifySecrets>(_secrets)
+            .AddSingleton(Substitute.For<IRepository<NotifySettings>>())
+            .AddSingleton<PolicyReader>(_ => null!)
+            .AddScoped<NotifySettingsReader>()
+            .AddScoped<ISiteFile, IndexNowKeyFile>()
+            .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = false });
+        using var scope = services.CreateScope();
+
+        scope.ServiceProvider.GetRequiredService<NotifySettingsReader>().ShouldNotBeNull();
+        scope.ServiceProvider.GetServices<ISiteFile>().Single().ShouldBeOfType<IndexNowKeyFile>();
     }
 }
