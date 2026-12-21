@@ -337,6 +337,14 @@ public sealed class NotifyTests : IDisposable
         await Task.CompletedTask;
     }
 
+    [Fact]
+    public void A_site_path_becomes_an_address_on_the_site_even_where_a_slash_path_parses_as_a_file_address()
+    {
+        NotifySettingsReader.Absolute(Site, "/ar/خبر").ShouldBe(Site + "/ar/خبر");
+        NotifySettingsReader.Absolute(Site, "ar/خبر").ShouldBe(Site + "/ar/خبر");
+        NotifySettingsReader.Absolute(Site, "https://other.example.com/a").ShouldBe("https://other.example.com/a");
+    }
+
     // --- the sender: retries and the log ---------------------------------------------------------------------
 
     private sealed class ScriptedEngine(params NotifyOutcome[] answers) : INotifyEngine

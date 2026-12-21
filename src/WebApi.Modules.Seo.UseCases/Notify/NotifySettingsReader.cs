@@ -34,5 +34,5 @@ public sealed class NotifySettingsReader(IRepository<NotifySettings> settings, I
 
     /// <summary>A path of the site as an absolute address (an address that is absolute stays).</summary>
     public static string Absolute(string siteBase, string pathOrUrl) =>
-        Uri.TryCreate(pathOrUrl, UriKind.Absolute, out _) ? pathOrUrl : siteBase + "/" + pathOrUrl.TrimStart('/');
+        Uri.TryCreate(pathOrUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? pathOrUrl : siteBase + "/" + pathOrUrl.TrimStart('/');
 }
