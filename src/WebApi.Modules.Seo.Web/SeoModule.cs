@@ -26,7 +26,8 @@ public sealed class SeoModule : IRuntimeModule
         DefaultSettings = new Dictionary<string, string?>
         {
             ["Seo:MaxPageSize"] = "100", ["Seo:ApiBaseUrl"] = "http://localhost:5080", ["Seo:CheckCacheMinutes"] = "5",
-            ["Seo:Tournaments:Enabled"] = "true", ["Seo:Tournaments:PathPrefix"] = "tournaments", ["Seo:Tournaments:MaxTournaments"] = "5000"
+            ["Seo:Tournaments:Enabled"] = "true", ["Seo:Tournaments:PathPrefix"] = "tournaments", ["Seo:Tournaments:MaxTournaments"] = "5000",
+            ["Seo:RealEstate:Enabled"] = "true", ["Seo:RealEstate:PathPrefix"] = "properties", ["Seo:RealEstate:MaxListings"] = "5000"
         },
         Permissions = SeoPermissions.All,
         // Integration event patterns this module handles: Content's publication events, for the link graph (wave 6c).

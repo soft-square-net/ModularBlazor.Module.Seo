@@ -35,6 +35,7 @@ public sealed class SiteFileTests
     private readonly ILinkGraphStore _graph = Substitute.For<ILinkGraphStore>();
     private readonly SeoOptions _options = new();
     private FakeTournaments? _tournaments;
+    private FakeListings? _listings;
 
     public SiteFileTests()
     {
@@ -98,6 +99,7 @@ public sealed class SiteFileTests
         s.AddSingleton<SiteIndexing>();
         s.AddSingleton<ISiteLists>(_lists);
         if (_tournaments is not null) s.AddSingleton<ISiteTournaments>(_tournaments);
+        if (_listings is not null) s.AddSingleton<ISiteListings>(_listings);
         s.AddSingleton(_graph);
         s.AddSingleton<IMemoryCache>(new MemoryCache(new MemoryCacheOptions()));
         s.AddSingleton(Options.Create(_options));
@@ -214,6 +216,51 @@ public sealed class SiteFileTests
         var file = await GetAsync("sitemap-tournaments.xml");
 
         file.IsSuccess.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Without_the_real_estate_module_there_is_no_properties_part()
+    {
+        (await GetAsync("sitemap-properties.xml")).IsSuccess.ShouldBeFalse();
+        Locs(XDocument.Parse((await GetAsync("/sitemap.xml")).Value.Body)).ShouldNotContain(l => l.Contains("properties", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Listings_on_the_market_get_a_part_with_the_search_page_and_each_listing_in_every_language_with_alternates_and_lastmod()
+    {
+        var changed = new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero);
+        _listings = new FakeListings([new SiteListingEntry(12, changed), new SiteListingEntry(40, null)]);
+
+        var part = await XmlAsync("sitemap-properties.xml");
+
+        Locs(part).ShouldBe([
+            "https://www.daily.com/en/properties", "https://ar.daily.com/ar/properties",
+            "https://www.daily.com/en/properties/12", "https://ar.daily.com/ar/properties/12",
+            "https://www.daily.com/en/properties/40", "https://ar.daily.com/ar/properties/40"
+        ], ignoreOrder: true);
+        var twelve = part.Root!.Elements(Sm + "url").First(u => u.Element(Sm + "loc")!.Value == "https://ar.daily.com/ar/properties/12");
+        twelve.Element(Sm + "lastmod")!.Value.ShouldBe("2026-12-20T10:00:00Z");
+        twelve.Elements(Xhtml + "link").Select(l => (l.Attribute("hreflang")!.Value, l.Attribute("href")!.Value)).ShouldBe([
+            ("en", "https://www.daily.com/en/properties/12"), ("ar", "https://ar.daily.com/ar/properties/12"), ("x-default", "https://ar.daily.com/ar/properties/12")], ignoreOrder: true);
+        Locs(XDocument.Parse((await GetAsync("/sitemap.xml")).Value.Body)).ShouldContain("https://www.daily.com/sitemap-properties.xml");
+    }
+
+    [Fact]
+    public async Task Real_estate_turned_off_is_not_asked_a_large_feed_is_read_page_by_page_to_the_limit_and_down_is_a_failure()
+    {
+        _listings = new FakeListings([.. Enumerable.Range(1, 250).Select(i => new SiteListingEntry(i, null))]);
+        _options.RealEstate.Enabled = false;
+        (await GetAsync("sitemap-properties.xml")).IsSuccess.ShouldBeFalse();
+        _listings.Asked.ShouldBeEmpty();
+
+        _options.RealEstate.Enabled = true;
+        _options.RealEstate.MaxListings = 150;
+        var part = await XmlAsync("sitemap-properties.xml");
+        _listings.Asked.ShouldBe([1, 2]);
+        Locs(part).Count(l => l.StartsWith("https://www.daily.com/en/properties/", StringComparison.Ordinal)).ShouldBe(150);
+
+        _listings = new FakeListings([new SiteListingEntry(1, null)]) { Down = true };
+        (await GetAsync("sitemap-properties.xml")).IsSuccess.ShouldBeFalse();
     }
 
     [Fact]
@@ -494,6 +541,8 @@ public sealed class SiteFileTests
     [InlineData("sitemap-tournaments.xml", true)]
     [InlineData("sitemap-tournaments-2.xml", true)]
     [InlineData("sitemap-tournaments-1.xml", false)]
+    [InlineData("sitemap-properties.xml", true)]
+    [InlineData("sitemap-properties-2.xml", true)]
     [InlineData("sitemap-news.xml", false)]
     [InlineData("sitemap-posts.xml", false)]
     public void Part_paths(string path, bool part) => SitemapPlan.IsPart(path).ShouldBe(part);
@@ -509,6 +558,20 @@ public sealed class SiteFileTests
             Asked.Add(page);
             if (Down) throw new SiteListsUnavailableException("Tournament is down.");
             return Task.FromResult(new SiteTournamentPage(ids.Length, [.. ids.Skip((page - 1) * pageSize).Take(pageSize)]));
+        }
+    }
+
+    /// <summary>Module.RealEstate's public feed over some entries; records the pages asked for.</summary>
+    private sealed class FakeListings(IReadOnlyList<SiteListingEntry> items) : ISiteListings
+    {
+        public List<int> Asked { get; } = [];
+        public bool Down { get; set; }
+
+        public Task<SiteListingPage> PageAsync(int page, int pageSize, CancellationToken ct)
+        {
+            Asked.Add(page);
+            if (Down) throw new SiteListsUnavailableException("RealEstate is down.");
+            return Task.FromResult(new SiteListingPage(items.Count, [.. items.Skip((page - 1) * pageSize).Take(pageSize)]));
         }
     }
 
