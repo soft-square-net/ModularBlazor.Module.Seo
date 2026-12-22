@@ -25,7 +25,8 @@ public sealed class SeoModule : IRuntimeModule
         Description = "SEO for the newsroom: the tenant's SEO policy (rules that warn or block publishing, per post kind and language), its publication profile, and the checks of each post's page before it is published.",
         DefaultSettings = new Dictionary<string, string?>
         {
-            ["Seo:MaxPageSize"] = "100", ["Seo:ApiBaseUrl"] = "http://localhost:5080", ["Seo:CheckCacheMinutes"] = "5"
+            ["Seo:MaxPageSize"] = "100", ["Seo:ApiBaseUrl"] = "http://localhost:5080", ["Seo:CheckCacheMinutes"] = "5",
+            ["Seo:Tournaments:Enabled"] = "true", ["Seo:Tournaments:PathPrefix"] = "tournaments", ["Seo:Tournaments:MaxTournaments"] = "5000"
         },
         Permissions = SeoPermissions.All,
         // Integration event patterns this module handles: Content's publication events, for the link graph (wave 6c).

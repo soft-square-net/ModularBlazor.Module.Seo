@@ -47,4 +47,20 @@ public sealed class SeoOptions
 
     /// <summary>The site's languages when the publication profile names none: the sitemaps and feeds cover these. Default en, ar.</summary>
     public string[] SiteLanguages { get; set; } = ["en", "ar"];
+
+    /// <summary>Published tournaments (Module.Tournament) in the sitemaps.</summary>
+    public TournamentSitemapOptions Tournaments { get; set; } = new();
+}
+
+/// <summary>Tournaments in the sitemaps (section <c>Seo:Tournaments</c>).</summary>
+public sealed class TournamentSitemapOptions
+{
+    /// <summary>List the published tournaments of Module.Tournament (read through the gateway, anonymously) in <c>sitemap-tournaments.xml</c>. A tenant without the module has none, and no part is made.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>The address of the pages: <c>/{language}/{PathPrefix}</c> (the list) and <c>/{language}/{PathPrefix}/{id}</c>, as <c>Site:Tournaments:Prefix</c> of Module.Site. Set both together.</summary>
+    public string PathPrefix { get; set; } = "tournaments";
+
+    /// <summary>The most tournaments the part lists (the list is read 100 at a time). Default 5000.</summary>
+    public int MaxTournaments { get; set; } = 5_000;
 }

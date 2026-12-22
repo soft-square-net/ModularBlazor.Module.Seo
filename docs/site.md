@@ -176,7 +176,7 @@ language that is not one.
 | --- | --- | --- |
 | `robots.txt` | `text/plain; charset=utf-8` | 1 hour |
 | `.well-known/tdmrep.json` | `application/json` | 1 hour |
-| `sitemap.xml`, `sitemap-pages.xml`, `sitemap-posts-{yyyy}-{MM}.xml` (and `…-2.xml`) | `application/xml; charset=utf-8` | 5 minutes |
+| `sitemap.xml`, `sitemap-pages.xml`, `sitemap-posts-{yyyy}-{MM}.xml`, `sitemap-tournaments.xml` (and `…-2.xml`) | `application/xml; charset=utf-8` | 5 minutes |
 | `sitemap-news.xml` | `application/xml; charset=utf-8` | 1 minute |
 | `{language}/feed.xml`, `{language}/{term-slug}/feed.xml`, `{language}{tagPrefix}/{slug}/feed.xml` | `application/rss+xml; charset=utf-8` | 5 minutes |
 | the same with `atom.xml` | `application/atom+xml; charset=utf-8` | 5 minutes |
@@ -197,6 +197,8 @@ Wave 10b. Every file is made from **Content's public lists** (wave 9a: `GET /api
 `…/terms/{termIdOrSlug}`, `…/concepts/{conceptIdOrSlug}`), read anonymously through the gateway with the request's tenant
 (`ContentSiteLists`), and kept per tenant by `SiteCatalog` (the sitemaps' reads five minutes, the news sitemap's one), so a
 crawler reading the index and then its parts costs one pass over the lists.
+
+**Tournaments.** `sitemap-tournaments.xml` lists the list page `/{language}/{prefix}` and each published tournament's page `/{language}/{prefix}/{id}` of Module.Tournament, read anonymously from `GET /api/tournament/public/tournaments` (`TournamentSiteList`, 100 at a time, kept five minutes). Settings: `Seo:Tournaments:Enabled` (true), `PathPrefix` (`tournaments`, the same as `Site:Tournaments:Prefix`; set both) and `MaxTournaments` (5000). Each address has its other languages and `x-default` (the first language) as alternates and no `lastmod` (the public list gives none, and the page changes with every result). A tenant without the module (404) or with no published tournament gets no part; a prefix left out of sitemaps by the policy is left out here too; when the module cannot be asked the sitemaps answer 503.
 
 - **Languages**: the publication profile's (`settings.json`'s `languages`); a tenant whose profile has none gets
   `Seo:SiteLanguages` (`en`, `ar`). **Hosts**: each language's (`hosts`), every address absolute and escaped

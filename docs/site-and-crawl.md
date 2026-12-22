@@ -86,6 +86,8 @@ Served by Module.Seo through Site, on the primary host:
 - sections, tags (not thin ones), authors and post kinds with a list page (in the languages that have such a post) in
   their own part;
 - Web Stories in their own part;
+- published tournaments of Module.Tournament (the list page and each tournament, in every language, with `hreflang`
+  alternates) in `sitemap-tournaments.xml`, when the module is there (`Seo:Tournaments`);
 - left out: `noindex` posts, posts with a canonical elsewhere, left-out prefixes, untranslated languages.
 
 ## Feeds

@@ -34,6 +34,7 @@ public sealed class SiteFileTests
     private readonly FakeLists _lists = new();
     private readonly ILinkGraphStore _graph = Substitute.For<ILinkGraphStore>();
     private readonly SeoOptions _options = new();
+    private FakeTournaments? _tournaments;
 
     public SiteFileTests()
     {
@@ -96,6 +97,7 @@ public sealed class SiteFileTests
         s.AddSingleton(indexing);
         s.AddSingleton<SiteIndexing>();
         s.AddSingleton<ISiteLists>(_lists);
+        if (_tournaments is not null) s.AddSingleton<ISiteTournaments>(_tournaments);
         s.AddSingleton(_graph);
         s.AddSingleton<IMemoryCache>(new MemoryCache(new MemoryCacheOptions()));
         s.AddSingleton(Options.Create(_options));
@@ -148,6 +150,70 @@ public sealed class SiteFileTests
             "https://www.daily.com/sitemap-posts-2026-11.xml"
         ]);
         index.Root!.Elements().Last().Element(Sm + "lastmod")!.Value.ShouldBe("2026-11-03T08:30:00Z");
+    }
+
+    [Fact]
+    public async Task Without_the_tournament_module_there_is_no_tournaments_part()
+    {
+        (await GetAsync("sitemap-tournaments.xml")).IsSuccess.ShouldBeFalse();
+        Locs(XDocument.Parse((await GetAsync("/sitemap.xml")).Value.Body)).ShouldNotContain(l => l.Contains("tournaments", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Published_tournaments_get_a_part_with_the_list_page_and_each_tournament_in_every_language_with_alternates()
+    {
+        _tournaments = new FakeTournaments(7, 3);
+
+        var part = await XmlAsync("sitemap-tournaments.xml");
+
+        Locs(part).ShouldBe([
+            "https://www.daily.com/en/tournaments", "https://ar.daily.com/ar/tournaments",
+            "https://www.daily.com/en/tournaments/7", "https://ar.daily.com/ar/tournaments/7",
+            "https://www.daily.com/en/tournaments/3", "https://ar.daily.com/ar/tournaments/3"
+        ], ignoreOrder: true);
+        var seven = part.Root!.Elements(Sm + "url").First(u => u.Element(Sm + "loc")!.Value == "https://ar.daily.com/ar/tournaments/7");
+        seven.Elements(Xhtml + "link").Select(l => (l.Attribute("hreflang")!.Value, l.Attribute("href")!.Value)).ShouldBe([
+            ("en", "https://www.daily.com/en/tournaments/7"), ("ar", "https://ar.daily.com/ar/tournaments/7"), ("x-default", "https://ar.daily.com/ar/tournaments/7")], ignoreOrder: true); // the first language, as the section and tag pages do
+        seven.Element(Sm + "lastmod").ShouldBeNull();
+        Locs(XDocument.Parse((await GetAsync("/sitemap.xml")).Value.Body)).ShouldContain("https://www.daily.com/sitemap-tournaments.xml");
+    }
+
+    [Fact]
+    public async Task The_prefix_follows_the_setting_and_a_path_left_out_of_sitemaps_is_left_out()
+    {
+        _tournaments = new FakeTournaments(7);
+        _options.Tournaments.PathPrefix = "/opinion/";
+
+        // /opinion is left out of the sitemaps by the policy: nothing of it is listed, and with nothing there is no part.
+        (await GetAsync("sitemap-tournaments.xml")).IsSuccess.ShouldBeFalse();
+        _options.Tournaments.PathPrefix = "competitions";
+        Locs(await XmlAsync("sitemap-tournaments.xml")).ShouldContain("https://www.daily.com/en/competitions/7");
+    }
+
+    [Fact]
+    public async Task Turned_off_nothing_is_asked_and_a_large_list_is_read_page_by_page_up_to_the_limit()
+    {
+        _tournaments = new FakeTournaments(Enumerable.Range(1, 250).ToArray());
+        _options.Tournaments.Enabled = false;
+        (await GetAsync("sitemap-tournaments.xml")).IsSuccess.ShouldBeFalse();
+        _tournaments.Asked.ShouldBeEmpty();
+
+        _options.Tournaments.Enabled = true;
+        _options.Tournaments.MaxTournaments = 150;
+        var part = await XmlAsync("sitemap-tournaments.xml");
+
+        _tournaments.Asked.ShouldBe([1, 2]);
+        Locs(part).Count(l => l.StartsWith("https://www.daily.com/en/tournaments/", StringComparison.Ordinal)).ShouldBe(150);
+    }
+
+    [Fact]
+    public async Task Tournament_down_is_a_failure_not_an_empty_part()
+    {
+        _tournaments = new FakeTournaments(7) { Down = true };
+
+        var file = await GetAsync("sitemap-tournaments.xml");
+
+        file.IsSuccess.ShouldBeFalse();
     }
 
     [Fact]
@@ -425,9 +491,26 @@ public sealed class SiteFileTests
     [InlineData("sitemap-posts-2026-12-12.xml", true)]
     [InlineData("sitemap-posts-2026-12-1.xml", false)]
     [InlineData("sitemap-posts-2026-12-0.xml", false)]
+    [InlineData("sitemap-tournaments.xml", true)]
+    [InlineData("sitemap-tournaments-2.xml", true)]
+    [InlineData("sitemap-tournaments-1.xml", false)]
     [InlineData("sitemap-news.xml", false)]
     [InlineData("sitemap-posts.xml", false)]
     public void Part_paths(string path, bool part) => SitemapPlan.IsPart(path).ShouldBe(part);
+
+    /// <summary>Module.Tournament's public list over some ids, newest first; records the pages asked for.</summary>
+    private sealed class FakeTournaments(params int[] ids) : ISiteTournaments
+    {
+        public List<int> Asked { get; } = [];
+        public bool Down { get; set; }
+
+        public Task<SiteTournamentPage> PageAsync(int page, int pageSize, CancellationToken ct)
+        {
+            Asked.Add(page);
+            if (Down) throw new SiteListsUnavailableException("Tournament is down.");
+            return Task.FromResult(new SiteTournamentPage(ids.Length, [.. ids.Skip((page - 1) * pageSize).Take(pageSize)]));
+        }
+    }
 
     /// <summary>Content's public lists over a list of posts, each with its language, section terms and concepts; records every page asked for.</summary>
     private sealed class FakeLists : ISiteLists
