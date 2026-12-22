@@ -64,6 +64,7 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton<SiteIndexing>();
         services.AddScoped<ISiteLists, ContentSiteLists>();
         services.AddScoped<ISiteTournaments, TournamentSiteList>();
+        services.AddScoped<ISiteListings, RealEstateSiteList>();
         services.AddSingleton<SiteCacheEpochs>();
         services.AddScoped<SiteCatalog>();
         services.AddScoped<SitemapPlan>();

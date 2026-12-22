@@ -18,6 +18,8 @@ public sealed record SitemapPart(string Path, IReadOnlyList<SitemapUrl> Urls)
 /// and the list page of each post kind that has one and has posts in the language;</item>
 /// <item><c>sitemap-tournaments.xml</c>: the list page and every published tournament's page of Module.Tournament, in each
 /// language (<see cref="SeoOptions.Tournaments"/>; no tournament, no part);</item>
+/// <item><c>sitemap-properties.xml</c>: the search page and every listing on the market of Module.RealEstate, in each language
+/// (<see cref="SeoOptions.RealEstate"/>; no listing, no part);</item>
 /// <item><c>sitemap-posts-{yyyy}-{MM}.xml</c>: the posts that first went live that month (UTC), newest month first; a month
 /// above <see cref="SitemapXml.MaxUrls"/> addresses goes on in <c>…-2.xml</c>, <c>…-3.xml</c> (the pages part too).</item>
 /// </list>
@@ -33,6 +35,7 @@ public sealed partial class SitemapPlan(SiteCatalog catalog)
     public const string PagesPart = "sitemap-pages";
     public const string PostsPart = "sitemap-posts-";
     public const string TournamentsPart = "sitemap-tournaments";
+    public const string PropertiesPart = "sitemap-properties";
 
     public async Task<IReadOnlyList<SitemapPart>> PartsAsync(SiteView site, CancellationToken ct)
     {
@@ -64,6 +67,7 @@ public sealed partial class SitemapPlan(SiteCatalog catalog)
         foreach (var month in urls.GroupBy(u => u.Month).OrderByDescending(g => g.Key))
             parts.AddRange(Split(PostsPart + month.Key.ToString("yyyy-MM", CultureInfo.InvariantCulture), [.. month.Select(u => u.Url)]));
         parts.AddRange(Split(TournamentsPart, await TournamentsAsync(site, ct)));
+        parts.AddRange(Split(PropertiesPart, await PropertiesAsync(site, ct)));
         return parts;
     }
 
@@ -86,6 +90,29 @@ public sealed partial class SitemapPlan(SiteCatalog catalog)
             List<SitemapAlternate> alternates = [.. versions.Select(v => new SitemapAlternate(v.Language, v.Loc!))];
             alternates.Add(new SitemapAlternate("x-default", versions[0].Loc!));
             urls.AddRange(versions.Select(v => new SitemapUrl(v.Loc!, null, alternates, [])));
+        }
+        return [.. urls.DistinctBy(u => u.Loc)];
+    }
+
+    /// <summary>
+    /// The listing pages of every language (the search page, then each listing on the market), each with the same page in the
+    /// site's other languages and <c>x-default</c> (the first language), and the listing's last change as <c>lastmod</c>.
+    /// Nothing when no listing is on the market.
+    /// </summary>
+    private async Task<IReadOnlyList<SitemapUrl>> PropertiesAsync(SiteView site, CancellationToken ct)
+    {
+        var items = await catalog.ListingsAsync(ct);
+        if (items.Count == 0) return [];
+        var prefix = "/" + catalog.RealEstatePrefix.Trim('/');
+        var urls = new List<SitemapUrl>();
+        var entries = items.Select(i => ($"{prefix}/{i.Id.ToString(CultureInfo.InvariantCulture)}", i.ModifiedAt)).Prepend((prefix, (DateTimeOffset?)null));
+        foreach (var (path, modified) in entries)
+        {
+            var versions = site.Languages.Select(l => (Language: l, Loc: Page(site, l, $"/{l}{path}"))).Where(v => v.Loc is not null).ToList();
+            if (versions.Count == 0) continue;
+            List<SitemapAlternate> alternates = [.. versions.Select(v => new SitemapAlternate(v.Language, v.Loc!))];
+            alternates.Add(new SitemapAlternate("x-default", versions[0].Loc!));
+            urls.AddRange(versions.Select(v => new SitemapUrl(v.Loc!, modified, alternates, [])));
         }
         return [.. urls.DistinctBy(u => u.Loc)];
     }
@@ -177,7 +204,7 @@ public sealed partial class SitemapPlan(SiteCatalog catalog)
     /// <summary>Whether a path names a part: <c>sitemap-pages.xml</c>, <c>sitemap-posts-2026-12.xml</c>, with an optional <c>-2</c>.</summary>
     public static bool IsPart(string path) => PartPattern().IsMatch(path);
 
-    [GeneratedRegex(@"^sitemap-(?:pages|tournaments|posts-\d{4}-\d{2})(?:-[2-9]|-[1-9]\d+)?\.xml$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^sitemap-(?:pages|tournaments|properties|posts-\d{4}-\d{2})(?:-[2-9]|-[1-9]\d+)?\.xml$", RegexOptions.CultureInvariant)]
     private static partial Regex PartPattern();
 }
 

@@ -50,6 +50,9 @@ public sealed class SeoOptions
 
     /// <summary>Published tournaments (Module.Tournament) in the sitemaps.</summary>
     public TournamentSitemapOptions Tournaments { get; set; } = new();
+
+    /// <summary>Property listings (Module.RealEstate) in the sitemaps.</summary>
+    public RealEstateSitemapOptions RealEstate { get; set; } = new();
 }
 
 /// <summary>Tournaments in the sitemaps (section <c>Seo:Tournaments</c>).</summary>
@@ -63,4 +66,17 @@ public sealed class TournamentSitemapOptions
 
     /// <summary>The most tournaments the part lists (the list is read 100 at a time). Default 5000.</summary>
     public int MaxTournaments { get; set; } = 5_000;
+}
+
+/// <summary>Property listings in the sitemaps (section <c>Seo:RealEstate</c>).</summary>
+public sealed class RealEstateSitemapOptions
+{
+    /// <summary>List the listings on the market of Module.RealEstate (read through the gateway, anonymously) in <c>sitemap-properties.xml</c>. A tenant without the module has none, and no part is made.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>The address of the pages: <c>/{language}/{PathPrefix}</c> (the search) and <c>/{language}/{PathPrefix}/{id}</c>, as the <c>Prefix</c> of <c>Site:ModulePages:realestate</c> of Module.Site. Set both together.</summary>
+    public string PathPrefix { get; set; } = "properties";
+
+    /// <summary>The most listings the part lists (the feed is read 100 at a time). Default 5000.</summary>
+    public int MaxListings { get; set; } = 5_000;
 }

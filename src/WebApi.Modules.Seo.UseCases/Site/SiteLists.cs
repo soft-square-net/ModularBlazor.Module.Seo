@@ -72,6 +72,22 @@ public interface ISiteTournaments
     Task<SiteTournamentPage> PageAsync(int page, int pageSize, CancellationToken ct);
 }
 
+/// <summary>One listing on the market: its id and when it last changed.</summary>
+public sealed record SiteListingEntry(int Id, DateTimeOffset? ModifiedAt);
+
+/// <summary>A page of the listings on the market (oldest first), and how many there are in all.</summary>
+public sealed record SiteListingPage(int Total, IReadOnlyList<SiteListingEntry> Items);
+
+/// <summary>
+/// Module.RealEstate's public feed (<c>GET /api/realestate/public/listings</c>), anonymous, with the request's tenant
+/// (Infrastructure: through the gateway). A tenant without the module has none. Throws <see cref="SiteListsUnavailableException"/>
+/// when the module cannot be asked.
+/// </summary>
+public interface ISiteListings
+{
+    Task<SiteListingPage> PageAsync(int page, int pageSize, CancellationToken ct);
+}
+
 /// <summary>A section or tag page the sitemaps list: its term or concept, and when its newest post first went live.</summary>
 public sealed record SiteSubjectPage(string Id, string Name, string Slug, string? Description, DateTimeOffset Newest);
 
@@ -88,7 +104,7 @@ public sealed record SiteSubjectPage(string Id, string Name, string Slug, string
 /// </list>
 /// </summary>
 public sealed partial class SiteCatalog(ISiteLists lists, ILinkGraphStore graph, IMemoryCache cache, ITenantContext tenant, IOptions<SeoOptions> options,
-    SiteCacheEpochs? epochs = null, ISiteTournaments? tournaments = null)
+    SiteCacheEpochs? epochs = null, ISiteTournaments? tournaments = null, ISiteListings? listings = null)
 {
     /// <summary>The largest page Content's lists give.</summary>
     public const int ListPageSize = 100;
@@ -129,6 +145,25 @@ public sealed partial class SiteCatalog(ISiteLists lists, ILinkGraphStore graph,
                 if (read.Ids.Count < ListPageSize || (long)page * ListPageSize >= read.Total) break;
             }
             return ids.Take(settings.MaxTournaments).ToList();
+        });
+
+    /// <summary>Where the site shows property listings (<c>/{language}/{prefix}</c>).</summary>
+    public string RealEstatePrefix => options.Value.RealEstate.PathPrefix;
+
+    /// <summary>The listings on the market (at most <see cref="RealEstateSitemapOptions.MaxListings"/>); none when Module.RealEstate is not there or the setting is off.</summary>
+    public Task<IReadOnlyList<SiteListingEntry>> ListingsAsync(CancellationToken ct) =>
+        CachedAsync("listings", Lifetime, async () =>
+        {
+            var settings = options.Value.RealEstate;
+            var items = new List<SiteListingEntry>();
+            if (listings is null || !settings.Enabled) return (IReadOnlyList<SiteListingEntry>)items;
+            for (var page = 1; items.Count < settings.MaxListings; page++)
+            {
+                var read = await listings.PageAsync(page, ListPageSize, ct);
+                items.AddRange(read.Items);
+                if (read.Items.Count < ListPageSize || (long)page * ListPageSize >= read.Total) break;
+            }
+            return items.Take(settings.MaxListings).ToList();
         });
 
     /// <summary>The post kinds that have a list page.</summary>
