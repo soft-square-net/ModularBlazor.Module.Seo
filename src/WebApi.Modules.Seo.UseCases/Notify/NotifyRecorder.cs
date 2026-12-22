@@ -4,6 +4,7 @@ using soft.square.net.Content.Contracts;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.Seo.Core.Notify;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Policy;
 using soft.square.net.WebApi.Modules.Seo.UseCases.Site;
 
 namespace soft.square.net.WebApi.Modules.Seo.UseCases.Notify;
@@ -16,23 +17,23 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Notify;
 /// (<see cref="NotifySender"/>); a failure there never touches the event.
 /// </summary>
 public sealed class NotifyRecorder(IRepository<NotifySettings> settings, IRepository<NotifyBatch> batches, SiteCacheEpochs epochs,
-    ITenantContext tenant, TimeProvider clock, ILogger<NotifyRecorder> log)
+    ITenantContext tenant, PolicyReader policies, TimeProvider clock, ILogger<NotifyRecorder> log)
 {
-    /// <summary>The addresses (paths) a publication changes: its live addresses, its canonical one, and the older ones that redirect to it now.</summary>
-    public static IReadOnlyList<string> UpdatedPaths(PostPublication p)
+    /// <summary>The addresses a publication changes, each with its language: its live addresses, its canonical one, and the older ones that redirect to it now.</summary>
+    public static IReadOnlyList<(string? Culture, string Path)> UpdatedPaths(PostPublication p)
     {
-        var paths = new List<string>();
-        foreach (var a in p.Addresses ?? []) paths.Add(a.Path);
-        if (paths.Count == 0 && !string.IsNullOrWhiteSpace(p.Permalink)) paths.Add(p.Permalink);
-        foreach (var a in p.RedirectsFrom ?? []) paths.Add(a.Path);
+        var paths = new List<(string? Culture, string Path)>();
+        foreach (var a in p.Addresses ?? []) paths.Add((a.Culture, a.Path));
+        if (paths.Count == 0 && !string.IsNullOrWhiteSpace(p.Permalink)) paths.Add((null, p.Permalink));
+        foreach (var a in p.RedirectsFrom ?? []) paths.Add((a.Culture, a.Path));
         return Clean(paths);
     }
 
     /// <summary>The addresses a takedown makes gone.</summary>
-    public static IReadOnlyList<string> GonePaths(PostUnpublished p)
+    public static IReadOnlyList<(string? Culture, string Path)> GonePaths(PostUnpublished p)
     {
-        var paths = (p.Addresses ?? []).Select(a => a.Path).ToList();
-        if (!string.IsNullOrWhiteSpace(p.Permalink)) paths.Add(p.Permalink);
+        var paths = (p.Addresses ?? []).Select(a => (a.Culture, a.Path)).ToList();
+        if (!string.IsNullOrWhiteSpace(p.Permalink)) paths.Add((null, p.Permalink));
         return Clean(paths);
     }
 
@@ -41,13 +42,14 @@ public sealed class NotifyRecorder(IRepository<NotifySettings> settings, IReposi
         : p.Change == PostPublicationChanges.Published ? $"post {p.PostId} published"
         : $"post {p.PostId} updated";
 
-    private static List<string> Clean(IEnumerable<string> paths) =>
-        [.. paths.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p.Trim()).Distinct(StringComparer.Ordinal)];
+    private static List<(string? Culture, string Path)> Clean(IEnumerable<(string? Culture, string Path)> paths) =>
+        [.. paths.Where(p => !string.IsNullOrWhiteSpace(p.Path)).Select(p => (p.Culture, Path: p.Path.Trim()))
+            .DistinctBy(p => p.Path, StringComparer.Ordinal)];
 
     public async Task RecordAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
         if (envelope.Data.ValueKind != JsonValueKind.Object) return;
-        IReadOnlyList<string> updated = [], gone = [];
+        IReadOnlyList<(string? Culture, string Path)> updated = [], gone = [];
         string reason;
         switch (envelope.Type)
         {
@@ -70,16 +72,19 @@ public sealed class NotifyRecorder(IRepository<NotifySettings> settings, IReposi
 
         var current = await settings.FirstOrDefaultAsync(new NotifySettingsSpec(), ct);
         if (current is not { Enabled: true } || (updated.Count == 0 && gone.Count == 0)) return;
+        var policy = (await policies.CurrentAsync(ct)).Policy;
+        IReadOnlyList<string> updatedAddresses = [.. updated.Select(a => NotifySettingsReader.Qualify(current, policy, tenant.Tenant, a.Culture, a.Path))],
+            goneAddresses = [.. gone.Select(a => NotifySettingsReader.Qualify(current, policy, tenant.Tenant, a.Culture, a.Path))];
         var now = clock.GetUtcNow();
         foreach (var engine in current.EnabledEngines)
         {
-            if (await batches.FirstOrDefaultAsync(new WaitingBatchSpec(engine), ct) is { } waiting && waiting.Add(updated, gone, reason))
+            if (await batches.FirstOrDefaultAsync(new WaitingBatchSpec(engine), ct) is { } waiting && waiting.Add(updatedAddresses, goneAddresses, reason))
             {
                 await batches.UpdateAsync(waiting, ct);
                 continue;
             }
             var batch = new NotifyBatch(engine, NotifyTriggers.Event, now, now.AddSeconds(current.DebounceSeconds));
-            batch.Add(updated, gone, reason);
+            batch.Add(updatedAddresses, goneAddresses, reason);
             await batches.AddAsync(batch, ct);
         }
         log.LogDebug("Search engines: {Reason}; {Engines} will be told after {Wait}s", reason, string.Join(",", current.EnabledEngines), current.DebounceSeconds);
