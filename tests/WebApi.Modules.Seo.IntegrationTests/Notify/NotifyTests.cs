@@ -13,6 +13,8 @@ using soft.square.net.WebApi.Contracts.Security;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Modules.Seo.Core.Notify;
+using soft.square.net.WebApi.Modules.Seo.Core.PolicyAggregate;
+using soft.square.net.WebApi.Modules.Seo.UseCases.Rules;
 using soft.square.net.WebApi.Modules.Seo.IntegrationTests.Data;
 using soft.square.net.WebApi.Modules.Seo.Infrastructure.Data;
 using soft.square.net.WebApi.Modules.Seo.UseCases;
@@ -117,8 +119,8 @@ public sealed class NotifyTests : IDisposable
         epochs = new SiteCacheEpochs();
         var tenant = Substitute.For<ITenantContext>();
         tenant.TenantId.Returns("acme");
-        return (new NotifyRecorder(new EfRepository<NotifySettings>(context), new EfRepository<NotifyBatch>(context), epochs, tenant, _clock,
-            NullLogger<NotifyRecorder>.Instance), _database, epochs);
+        return (new NotifyRecorder(new EfRepository<NotifySettings>(context), new EfRepository<NotifyBatch>(context), epochs, tenant,
+            new PolicyReader(new EfRepository<SeoPolicy>(context), new BuiltInRuleCatalog()), _clock, NullLogger<NotifyRecorder>.Instance), _database, epochs);
     }
 
     private async Task SaveSettingsAsync(NotifySettings settings)
@@ -232,6 +234,72 @@ public sealed class NotifyTests : IDisposable
         body.RootElement.GetProperty("keyLocation").GetString().ShouldBe(Site + "/0123456789abcdef0123456789abcdef.txt");
         body.RootElement.GetProperty("urlList").EnumerateArray().Select(e => e.GetString()).ShouldBe(
             [Site + "/ar/أخبار/عنوان", Site + "/en/a", Site + "/ar/محذوف"]);
+    }
+
+    // --- a language served on a host of its own ---------------------------------------------------------------
+
+    private static PostPublication PublishedIn(int id, params (string Culture, string Path)[] addresses) =>
+        Published(id, PostPublicationChanges.Published, addresses[0].Path) with { Addresses = [.. addresses.Select(a => new PostAddressRef(a.Culture, a.Path))] };
+
+    [Fact]
+    public async Task A_language_with_its_own_host_is_recorded_with_that_host_the_others_stay_paths()
+    {
+        var settings = new NotifySettings { TenantId = "acme" };
+        settings.Change(true, 60, null, true, null, false, null, false, "admin-1", Now);
+        await SaveSettingsAsync(settings);
+        await using (var context = _database.For("acme"))
+        {
+            context.Add(SeoPolicy.Create(StarterPolicy.Create() with
+            {
+                Profiles = new Dictionary<string, PublicationProfile> { ["ar"] = new(PrimaryHost: "ar.acme.com") },
+                Publication = new PublicationSettings(true, "www.acme.com")
+            }, RuleCatalog.Find, "editor-1", Now, null));
+            await context.SaveChangesAsync(Ct);
+        }
+        await using (var context = _database.For("acme"))
+        {
+            var (recorder, _, _) = Recording(context, out _);
+            await recorder.RecordAsync(Envelope(ContentEventTypes.PostPublished, PublishedIn(1, ("ar", "/ar/أخبار/عنوان"), ("en", "/en/news/title"))), Ct);
+        }
+
+        var batch = (await LogAsync()).Single();
+        batch.UpdatedUrls.ShouldBe(["https://ar.acme.com/ar/أخبار/عنوان", "/en/news/title"]);
+    }
+
+    [Fact]
+    public async Task A_site_address_set_by_the_tenant_keeps_every_path_a_path()
+    {
+        await SaveSettingsAsync(Settings());
+        await using (var context = _database.For("acme"))
+        {
+            context.Add(SeoPolicy.Create(StarterPolicy.Create() with
+            {
+                Profiles = new Dictionary<string, PublicationProfile> { ["ar"] = new(PrimaryHost: "ar.acme.com") },
+                Publication = new PublicationSettings(true, "www.acme.com")
+            }, RuleCatalog.Find, "editor-1", Now, null));
+            await context.SaveChangesAsync(Ct);
+        }
+        await using (var context = _database.For("acme"))
+        {
+            var (recorder, _, _) = Recording(context, out _);
+            await recorder.RecordAsync(Envelope(ContentEventTypes.PostPublished, PublishedIn(1, ("ar", "/ar/a"))), Ct);
+        }
+
+        (await LogAsync()).Single().UpdatedUrls.ShouldBe(["/ar/a"]);
+    }
+
+    [Fact]
+    public async Task IndexNow_sends_each_host_its_own_key_location()
+    {
+        var settings = Settings();
+        settings.SetIndexNowKey(await _secrets.StoreAsync("acme", "indexnow", "0123456789abcdef0123456789abcdef", Ct));
+        var http = new FakeHttp((_, _) => (HttpStatusCode.OK, ""));
+
+        await new IndexNowEngine(http, _secrets).SendAsync(RequestFor(settings, [Site + "/en/a", "https://ar.acme.com/ar/b"], []), Ct);
+
+        http.Seen.Count.ShouldBe(2);
+        var locations = http.Seen.Select(c => JsonDocument.Parse(c.Body!).RootElement.GetProperty("keyLocation").GetString()).ToList();
+        locations.ShouldBe([Site + "/0123456789abcdef0123456789abcdef.txt", "https://ar.acme.com/0123456789abcdef0123456789abcdef.txt"]);
     }
 
     [Theory]

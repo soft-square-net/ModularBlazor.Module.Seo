@@ -35,7 +35,10 @@ public sealed class IndexNowEngine(IHttpClientFactory http, INotifySecrets secre
         // The protocol takes the addresses of one host per request.
         foreach (var group in urls.GroupBy(u => new Uri(u).Host, StringComparer.OrdinalIgnoreCase))
         {
-            var body = new { host = group.Key, key, keyLocation = $"{request.SiteBase}/{key}.txt", urlList = group.ToList() };
+            // A language served on a host of its own keeps its key file on that host.
+            var home = Uri.TryCreate(request.SiteBase, UriKind.Absolute, out var site) && string.Equals(site.Host, group.Key, StringComparison.OrdinalIgnoreCase)
+                ? request.SiteBase : new Uri(group.First()).GetLeftPart(UriPartial.Authority);
+            var body = new { host = group.Key, key, keyLocation = $"{home}/{key}.txt", urlList = group.ToList() };
             NotifyOutcome outcome;
             try
             {
