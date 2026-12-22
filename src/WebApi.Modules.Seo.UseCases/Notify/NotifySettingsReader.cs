@@ -36,7 +36,8 @@ public sealed class NotifySettingsReader(IRepository<NotifySettings> settings, I
     /// </summary>
     public static string Qualify(NotifySettings? current, PolicyDocument policy, TenantInfo? tenant, string? culture, string path)
     {
-        if (current?.SiteUrl is { Length: > 0 } || Uri.TryCreate(path, UriKind.Absolute, out _)) return path;
+        // A rooted path ("/ar/a") parses as an absolute file address on Linux: only http and https addresses are already whole.
+        if (current?.SiteUrl is { Length: > 0 } || (Uri.TryCreate(path, UriKind.Absolute, out var whole) && whole.Scheme is "http" or "https")) return path;
         var host = ResolvePolicyHandler.SiteHost(policy, culture, tenant);
         return host is null || host == ResolvePolicyHandler.SiteHost(policy, null, tenant) ? path : "https://" + host + "/" + path.TrimStart('/');
     }
