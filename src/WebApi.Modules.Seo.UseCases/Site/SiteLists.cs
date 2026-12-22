@@ -59,6 +59,19 @@ public interface ISiteLists
 /// <summary>Content (or Taxonomies or Keywords behind it) did not answer: the file answers 503 and Site keeps what it has.</summary>
 public sealed class SiteListsUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
 
+/// <summary>A page of the published tournaments' ids, newest first, and how many there are in all.</summary>
+public sealed record SiteTournamentPage(int Total, IReadOnlyList<int> Ids);
+
+/// <summary>
+/// Module.Tournament's public list (<c>GET /api/tournament/public/tournaments</c>), anonymous, with the request's tenant
+/// (Infrastructure: through the gateway). A tenant without the module has none. Throws <see cref="SiteListsUnavailableException"/>
+/// when the module cannot be asked.
+/// </summary>
+public interface ISiteTournaments
+{
+    Task<SiteTournamentPage> PageAsync(int page, int pageSize, CancellationToken ct);
+}
+
 /// <summary>A section or tag page the sitemaps list: its term or concept, and when its newest post first went live.</summary>
 public sealed record SiteSubjectPage(string Id, string Name, string Slug, string? Description, DateTimeOffset Newest);
 
@@ -75,7 +88,7 @@ public sealed record SiteSubjectPage(string Id, string Name, string Slug, string
 /// </list>
 /// </summary>
 public sealed partial class SiteCatalog(ISiteLists lists, ILinkGraphStore graph, IMemoryCache cache, ITenantContext tenant, IOptions<SeoOptions> options,
-    SiteCacheEpochs? epochs = null)
+    SiteCacheEpochs? epochs = null, ISiteTournaments? tournaments = null)
 {
     /// <summary>The largest page Content's lists give.</summary>
     public const int ListPageSize = 100;
@@ -84,6 +97,9 @@ public sealed partial class SiteCatalog(ISiteLists lists, ILinkGraphStore graph,
     public static readonly TimeSpan NewsLifetime = TimeSpan.FromMinutes(1);
 
     private string Tenant => tenant.TenantId ?? "";
+
+    /// <summary>Where the site shows tournaments (<c>/{language}/{prefix}</c>).</summary>
+    public string TournamentPrefix => options.Value.Tournaments.PathPrefix;
 
     /// <summary>Every post live in <paramref name="language"/>, newest first.</summary>
     public Task<IReadOnlyList<SiteListItem>> PostsAsync(string language, CancellationToken ct) =>
@@ -98,6 +114,22 @@ public sealed partial class SiteCatalog(ISiteLists lists, ILinkGraphStore graph,
     public async Task<SiteListPage?> PageAsync(SiteListQuery query, CancellationToken ct) =>
         (await CachedAsync($"page:{query.Language}:{query.Kind}:{query.Subject}:{query.Page}:{query.PageSize}", Lifetime,
             async () => new Box<SiteListPage>(await lists.PageAsync(query, ct)))).Value;
+
+    /// <summary>The ids of the published tournaments (newest first, at most <see cref="TournamentSitemapOptions.MaxTournaments"/>); none when Module.Tournament is not there or the setting is off.</summary>
+    public Task<IReadOnlyList<int>> TournamentsAsync(CancellationToken ct) =>
+        CachedAsync("tournaments", Lifetime, async () =>
+        {
+            var settings = options.Value.Tournaments;
+            var ids = new List<int>();
+            if (tournaments is null || !settings.Enabled) return (IReadOnlyList<int>)ids;
+            for (var page = 1; ids.Count < settings.MaxTournaments; page++)
+            {
+                var read = await tournaments.PageAsync(page, ListPageSize, ct);
+                ids.AddRange(read.Ids);
+                if (read.Ids.Count < ListPageSize || (long)page * ListPageSize >= read.Total) break;
+            }
+            return ids.Take(settings.MaxTournaments).ToList();
+        });
 
     /// <summary>The post kinds that have a list page.</summary>
     public Task<IReadOnlyList<SiteListKindPage>> KindsAsync(CancellationToken ct) =>

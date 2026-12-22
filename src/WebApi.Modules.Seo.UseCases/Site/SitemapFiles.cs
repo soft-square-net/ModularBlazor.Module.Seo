@@ -16,6 +16,8 @@ public sealed record SitemapPart(string Path, IReadOnlyList<SitemapUrl> Urls)
 /// <list type="bullet">
 /// <item><c>sitemap-pages.xml</c>: every language's home page, its section pages, its tag pages (thin tags left out)
 /// and the list page of each post kind that has one and has posts in the language;</item>
+/// <item><c>sitemap-tournaments.xml</c>: the list page and every published tournament's page of Module.Tournament, in each
+/// language (<see cref="SeoOptions.Tournaments"/>; no tournament, no part);</item>
 /// <item><c>sitemap-posts-{yyyy}-{MM}.xml</c>: the posts that first went live that month (UTC), newest month first; a month
 /// above <see cref="SitemapXml.MaxUrls"/> addresses goes on in <c>…-2.xml</c>, <c>…-3.xml</c> (the pages part too).</item>
 /// </list>
@@ -30,6 +32,7 @@ public sealed partial class SitemapPlan(SiteCatalog catalog)
 {
     public const string PagesPart = "sitemap-pages";
     public const string PostsPart = "sitemap-posts-";
+    public const string TournamentsPart = "sitemap-tournaments";
 
     public async Task<IReadOnlyList<SitemapPart>> PartsAsync(SiteView site, CancellationToken ct)
     {
@@ -60,7 +63,31 @@ public sealed partial class SitemapPlan(SiteCatalog catalog)
         parts.AddRange(Split(PagesPart, await PagesAsync(site, ct)));
         foreach (var month in urls.GroupBy(u => u.Month).OrderByDescending(g => g.Key))
             parts.AddRange(Split(PostsPart + month.Key.ToString("yyyy-MM", CultureInfo.InvariantCulture), [.. month.Select(u => u.Url)]));
+        parts.AddRange(Split(TournamentsPart, await TournamentsAsync(site, ct)));
         return parts;
+    }
+
+    /// <summary>
+    /// The tournament pages of every language (the list page, then each tournament, newest first), each with the same page in
+    /// the site's other languages and <c>x-default</c> (the first language). No <c>lastmod</c>: a tournament's page changes with
+    /// every result, and Module.Tournament's public list does not say when. Nothing when no tournament is published.
+    /// </summary>
+    private async Task<IReadOnlyList<SitemapUrl>> TournamentsAsync(SiteView site, CancellationToken ct)
+    {
+        var ids = await catalog.TournamentsAsync(ct);
+        if (ids.Count == 0) return [];
+        var prefix = "/" + catalog.TournamentPrefix.Trim('/');
+        var urls = new List<SitemapUrl>();
+        // The list page, then each tournament: one address per language, all of them alternates of each other.
+        foreach (var path in ids.Select(id => $"{prefix}/{id.ToString(CultureInfo.InvariantCulture)}").Prepend(prefix))
+        {
+            var versions = site.Languages.Select(l => (Language: l, Loc: Page(site, l, $"/{l}{path}"))).Where(v => v.Loc is not null).ToList();
+            if (versions.Count == 0) continue;
+            List<SitemapAlternate> alternates = [.. versions.Select(v => new SitemapAlternate(v.Language, v.Loc!))];
+            alternates.Add(new SitemapAlternate("x-default", versions[0].Loc!));
+            urls.AddRange(versions.Select(v => new SitemapUrl(v.Loc!, null, alternates, [])));
+        }
+        return [.. urls.DistinctBy(u => u.Loc)];
     }
 
     /// <summary>The home, section, tag and post kind pages of every language.</summary>
@@ -150,7 +177,7 @@ public sealed partial class SitemapPlan(SiteCatalog catalog)
     /// <summary>Whether a path names a part: <c>sitemap-pages.xml</c>, <c>sitemap-posts-2026-12.xml</c>, with an optional <c>-2</c>.</summary>
     public static bool IsPart(string path) => PartPattern().IsMatch(path);
 
-    [GeneratedRegex(@"^sitemap-(?:pages|posts-\d{4}-\d{2})(?:-[2-9]|-[1-9]\d+)?\.xml$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^sitemap-(?:pages|tournaments|posts-\d{4}-\d{2})(?:-[2-9]|-[1-9]\d+)?\.xml$", RegexOptions.CultureInvariant)]
     private static partial Regex PartPattern();
 }
 
