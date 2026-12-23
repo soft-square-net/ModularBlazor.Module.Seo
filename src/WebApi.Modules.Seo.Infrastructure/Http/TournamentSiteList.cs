@@ -18,7 +18,7 @@ public sealed class TournamentSiteList(SeoGateway gateway, ILogger<TournamentSit
     private sealed record ListWire(IReadOnlyList<ItemWire>? Items, int Total);
     private sealed record ItemWire(int Id);
     private sealed record MatchListWire(IReadOnlyList<MatchItemWire>? Items, int Total);
-    private sealed record MatchItemWire(int Id, IReadOnlyList<int>? Numbers);
+    private sealed record MatchItemWire(int Id, IReadOnlyList<int>? Numbers, IReadOnlyList<int>? Teams);
 
     public async Task<SiteTournamentPage> PageAsync(int page, int pageSize, CancellationToken ct)
     {
@@ -61,7 +61,7 @@ public sealed class TournamentSiteList(SeoGateway gateway, ILogger<TournamentSit
             var list = await response.Content.ReadFromJsonAsync<MatchListWire>(SeoGateway.Json, ct);
             return list?.Items is null
                 ? throw new SiteListsUnavailableException("Tournament's match list answered nothing.")
-                : new SiteMatchPage(list.Total, [.. list.Items.Where(i => i.Id > 0).Select(i => new SiteTournamentMatches(i.Id, [.. (i.Numbers ?? []).Where(n => n > 0)]))]);
+                : new SiteMatchPage(list.Total, [.. list.Items.Where(i => i.Id > 0).Select(i => new SiteTournamentMatches(i.Id, [.. (i.Numbers ?? []).Where(n => n > 0)], [.. (i.Teams ?? []).Where(n => n > 0)]))]);
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException
                                       || (e is TaskCanceledException && !ct.IsCancellationRequested))
