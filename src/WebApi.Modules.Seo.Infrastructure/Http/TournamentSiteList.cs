@@ -17,6 +17,8 @@ public sealed class TournamentSiteList(SeoGateway gateway, ILogger<TournamentSit
 {
     private sealed record ListWire(IReadOnlyList<ItemWire>? Items, int Total);
     private sealed record ItemWire(int Id);
+    private sealed record MatchListWire(IReadOnlyList<MatchItemWire>? Items, int Total);
+    private sealed record MatchItemWire(int Id, IReadOnlyList<int>? Numbers);
 
     public async Task<SiteTournamentPage> PageAsync(int page, int pageSize, CancellationToken ct)
     {
@@ -40,6 +42,32 @@ public sealed class TournamentSiteList(SeoGateway gateway, ILogger<TournamentSit
         {
             log.LogWarning(e, "Tournament did not answer for {Path}", path);
             throw new SiteListsUnavailableException("Tournament's list could not be read.", e);
+        }
+    }
+
+    /// <summary><c>GET /api/tournament/public/matches</c>: a Tournament that does not have it (404) has none.</summary>
+    public async Task<SiteMatchPage> MatchesPageAsync(int page, int pageSize, CancellationToken ct)
+    {
+        var path = $"api/tournament/public/matches?page={page.ToString(CultureInfo.InvariantCulture)}&pageSize={pageSize.ToString(CultureInfo.InvariantCulture)}";
+        try
+        {
+            using var response = await gateway.Client().GetAsync(path, ct);
+            if (response.StatusCode == HttpStatusCode.NotFound) return new(0, []);
+            if (!response.IsSuccessStatusCode)
+            {
+                log.LogWarning("Tournament answered {Status} for {Path}", (int)response.StatusCode, path);
+                throw new SiteListsUnavailableException($"Tournament's match list answered {(int)response.StatusCode}.");
+            }
+            var list = await response.Content.ReadFromJsonAsync<MatchListWire>(SeoGateway.Json, ct);
+            return list?.Items is null
+                ? throw new SiteListsUnavailableException("Tournament's match list answered nothing.")
+                : new SiteMatchPage(list.Total, [.. list.Items.Where(i => i.Id > 0).Select(i => new SiteTournamentMatches(i.Id, [.. (i.Numbers ?? []).Where(n => n > 0)]))]);
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or NotSupportedException
+                                      || (e is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            log.LogWarning(e, "Tournament did not answer for {Path}", path);
+            throw new SiteListsUnavailableException("Tournament's match list could not be read.", e);
         }
     }
 }

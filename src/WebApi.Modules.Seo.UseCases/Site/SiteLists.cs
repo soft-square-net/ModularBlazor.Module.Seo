@@ -70,7 +70,16 @@ public sealed record SiteTournamentPage(int Total, IReadOnlyList<int> Ids);
 public interface ISiteTournaments
 {
     Task<SiteTournamentPage> PageAsync(int page, int pageSize, CancellationToken ct);
+
+    /// <summary>A page of the published tournaments (newest first) with the numbers of their matches that have a page of their own; none when the module has no such list.</summary>
+    Task<SiteMatchPage> MatchesPageAsync(int page, int pageSize, CancellationToken ct) => Task.FromResult(new SiteMatchPage(0, []));
 }
+
+/// <summary>A tournament's id and the numbers of its matches that have a page.</summary>
+public sealed record SiteTournamentMatches(int Id, IReadOnlyList<int> Numbers);
+
+/// <summary>A page of tournaments with their match numbers, and how many tournaments there are in all.</summary>
+public sealed record SiteMatchPage(int Total, IReadOnlyList<SiteTournamentMatches> Items);
 
 /// <summary>One listing on the market: its id and when it last changed.</summary>
 public sealed record SiteListingEntry(int Id, DateTimeOffset? ModifiedAt);
@@ -145,6 +154,22 @@ public sealed partial class SiteCatalog(ISiteLists lists, ILinkGraphStore graph,
                 if (read.Ids.Count < ListPageSize || (long)page * ListPageSize >= read.Total) break;
             }
             return ids.Take(settings.MaxTournaments).ToList();
+        });
+
+    /// <summary>The match pages of the published tournaments as <c>(tournament id, match number)</c>, newest tournaments first, at most <see cref="TournamentSitemapOptions.MaxMatches"/>; none when the setting is off or Module.Tournament has no such list.</summary>
+    public Task<IReadOnlyList<(int Tournament, int Number)>> TournamentMatchesAsync(CancellationToken ct) =>
+        CachedAsync("tournament-matches", Lifetime, async () =>
+        {
+            var settings = options.Value.Tournaments;
+            var found = new List<(int, int)>();
+            if (tournaments is null || !settings.Enabled || !settings.IncludeMatches) return (IReadOnlyList<(int, int)>)found;
+            for (var page = 1; found.Count < settings.MaxMatches; page++)
+            {
+                var read = await tournaments.MatchesPageAsync(page, ListPageSize, ct);
+                foreach (var t in read.Items) found.AddRange(t.Numbers.Select(n => (t.Id, n)));
+                if (read.Items.Count < ListPageSize || (long)page * ListPageSize >= read.Total) break;
+            }
+            return found.Take(settings.MaxMatches).ToList();
         });
 
     /// <summary>Where the site shows property listings (<c>/{language}/{prefix}</c>).</summary>

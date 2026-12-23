@@ -86,7 +86,7 @@ Served by Module.Seo through Site, on the primary host:
 - sections, tags (not thin ones), authors and post kinds with a list page (in the languages that have such a post) in
   their own part;
 - Web Stories in their own part;
-- published tournaments of Module.Tournament (the list page and each tournament, in every language, with `hreflang`
+- published tournaments of Module.Tournament (the list page, each tournament and each match's page, in every language, with `hreflang`
   alternates) in `sitemap-tournaments.xml`, when the module is there (`Seo:Tournaments`);
 - listings on the market of Module.RealEstate (the search page and each listing, in every language, with `hreflang`
   alternates and the listing's last change) in `sitemap-properties.xml`, when the module is there (`Seo:RealEstate`);
