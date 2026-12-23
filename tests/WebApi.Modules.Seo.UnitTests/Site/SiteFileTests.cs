@@ -181,6 +181,38 @@ public sealed class SiteFileTests
     }
 
     [Fact]
+    public async Task Each_match_page_is_listed_after_the_tournaments_in_every_language_and_nothing_more_when_turned_off()
+    {
+        _tournaments = new FakeTournaments(7, 3);
+        _tournaments.Matches[7] = [1, 2];
+        _tournaments.Matches[99] = [5]; // not a published tournament of the list: ignored
+
+        var part = await XmlAsync("sitemap-tournaments.xml");
+
+        Locs(part).ShouldContain("https://www.daily.com/en/tournaments/7/matches/1");
+        Locs(part).ShouldContain("https://ar.daily.com/ar/tournaments/7/matches/2");
+        Locs(part).ShouldNotContain(l => l.Contains("/3/matches/", StringComparison.Ordinal) || l.Contains("/99/", StringComparison.Ordinal));
+        var match = part.Root!.Elements(Sm + "url").First(u => u.Element(Sm + "loc")!.Value == "https://ar.daily.com/ar/tournaments/7/matches/1");
+        match.Elements(Xhtml + "link").Select(l => l.Attribute("hreflang")!.Value).ShouldBe(["en", "ar", "x-default"], ignoreOrder: true);
+        match.Element(Sm + "lastmod").ShouldBeNull();
+
+        _options.Tournaments.IncludeMatches = false;
+        _tournaments.MatchPagesAsked.Clear();
+        Locs(await XmlAsync("sitemap-tournaments.xml")).ShouldNotContain(l => l.Contains("/matches/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_tournament_module_without_a_match_list_adds_none_and_the_limit_stops_the_matches()
+    {
+        _tournaments = new FakeTournaments(7);
+        Locs(await XmlAsync("sitemap-tournaments.xml")).ShouldNotContain(l => l.Contains("/matches/", StringComparison.Ordinal));
+
+        _tournaments.Matches[7] = [1, 2, 3, 4];
+        _options.Tournaments.MaxMatches = 2;
+        Locs(await XmlAsync("sitemap-tournaments.xml")).Count(l => l.StartsWith("https://www.daily.com/en/tournaments/7/matches/", StringComparison.Ordinal)).ShouldBe(2);
+    }
+
+    [Fact]
     public async Task The_prefix_follows_the_setting_and_a_path_left_out_of_sitemaps_is_left_out()
     {
         _tournaments = new FakeTournaments(7);
@@ -551,7 +583,19 @@ public sealed class SiteFileTests
     private sealed class FakeTournaments(params int[] ids) : ISiteTournaments
     {
         public List<int> Asked { get; } = [];
+        public List<int> MatchPagesAsked { get; } = [];
         public bool Down { get; set; }
+
+        /// <summary>The match numbers of each tournament id (none: the module has no match list).</summary>
+        public Dictionary<int, int[]> Matches { get; } = [];
+
+        public Task<SiteMatchPage> MatchesPageAsync(int page, int pageSize, CancellationToken ct)
+        {
+            MatchPagesAsked.Add(page);
+            if (Down) throw new SiteListsUnavailableException("Tournament is down.");
+            var rows = ids.Where(Matches.ContainsKey).Select(id => new SiteTournamentMatches(id, Matches[id])).ToList();
+            return Task.FromResult(new SiteMatchPage(rows.Count, [.. rows.Skip((page - 1) * pageSize).Take(pageSize)]));
+        }
 
         public Task<SiteTournamentPage> PageAsync(int page, int pageSize, CancellationToken ct)
         {
