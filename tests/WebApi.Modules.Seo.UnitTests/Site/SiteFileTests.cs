@@ -202,6 +202,37 @@ public sealed class SiteFileTests
     }
 
     [Fact]
+    public async Task Each_team_page_is_listed_after_the_matches_in_every_language_and_nothing_more_when_turned_off_or_not_given()
+    {
+        _tournaments = new FakeTournaments(7, 3);
+        _tournaments.Teams[7] = [11, 12];
+        _tournaments.Teams[99] = [5]; // not a published tournament of the list: ignored
+
+        var part = await XmlAsync("sitemap-tournaments.xml");
+
+        Locs(part).ShouldContain("https://www.daily.com/en/tournaments/7/teams/11");
+        Locs(part).ShouldContain("https://ar.daily.com/ar/tournaments/7/teams/12");
+        Locs(part).ShouldNotContain(l => l.Contains("/teams/5", StringComparison.Ordinal));
+        var team = part.Root!.Elements(Sm + "url").First(u => u.Element(Sm + "loc")!.Value == "https://ar.daily.com/ar/tournaments/7/teams/11");
+        team.Elements(Xhtml + "link").Select(l => (l.Attribute("hreflang")!.Value, l.Attribute("href")!.Value)).ShouldBe(
+            [("en", "https://www.daily.com/en/tournaments/7/teams/11"), ("ar", "https://ar.daily.com/ar/tournaments/7/teams/11"), ("x-default", "https://ar.daily.com/ar/tournaments/7/teams/11")], ignoreOrder: true);
+
+        _options.Tournaments.IncludeTeams = false;
+        Locs(await XmlAsync("sitemap-tournaments.xml")).ShouldNotContain(l => l.Contains("/teams/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_team_limit_stops_the_teams_and_a_tournament_without_team_ids_adds_none()
+    {
+        _tournaments = new FakeTournaments(7);
+        Locs(await XmlAsync("sitemap-tournaments.xml")).ShouldNotContain(l => l.Contains("/teams/", StringComparison.Ordinal));
+
+        _tournaments.Teams[7] = [1, 2, 3, 4];
+        _options.Tournaments.MaxTeams = 2;
+        Locs(await XmlAsync("sitemap-tournaments.xml")).Count(l => l.StartsWith("https://www.daily.com/en/tournaments/7/teams/", StringComparison.Ordinal)).ShouldBe(2);
+    }
+
+    [Fact]
     public async Task A_tournament_module_without_a_match_list_adds_none_and_the_limit_stops_the_matches()
     {
         _tournaments = new FakeTournaments(7);
@@ -589,11 +620,15 @@ public sealed class SiteFileTests
         /// <summary>The match numbers of each tournament id (none: the module has no match list).</summary>
         public Dictionary<int, int[]> Matches { get; } = [];
 
+        /// <summary>The team ids of each tournament id (none: the module does not give them).</summary>
+        public Dictionary<int, int[]> Teams { get; } = [];
+
         public Task<SiteMatchPage> MatchesPageAsync(int page, int pageSize, CancellationToken ct)
         {
             MatchPagesAsked.Add(page);
             if (Down) throw new SiteListsUnavailableException("Tournament is down.");
-            var rows = ids.Where(Matches.ContainsKey).Select(id => new SiteTournamentMatches(id, Matches[id])).ToList();
+            var rows = ids.Where(id => Matches.ContainsKey(id) || Teams.ContainsKey(id))
+                .Select(id => new SiteTournamentMatches(id, Matches.GetValueOrDefault(id) ?? [], Teams.GetValueOrDefault(id))).ToList();
             return Task.FromResult(new SiteMatchPage(rows.Count, [.. rows.Skip((page - 1) * pageSize).Take(pageSize)]));
         }
 

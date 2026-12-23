@@ -72,6 +72,12 @@ public sealed class TournamentSitemapOptions
 
     /// <summary>The most matches the part lists, over all tournaments (newest tournaments first). Default 20000.</summary>
     public int MaxMatches { get; set; } = 20_000;
+
+    /// <summary>Also list each team's own page, <c>/{language}/{PathPrefix}/{id}/teams/{teamId}</c> (the team ids come from <c>GET /api/tournament/public/matches</c>). A Tournament that does not give team ids adds none.</summary>
+    public bool IncludeTeams { get; set; } = true;
+
+    /// <summary>The most team pages the part lists, over all tournaments (newest tournaments first). Default 20000.</summary>
+    public int MaxTeams { get; set; } = 20_000;
 }
 
 /// <summary>Property listings in the sitemaps (section <c>Seo:RealEstate</c>).</summary>

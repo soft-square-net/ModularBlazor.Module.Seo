@@ -16,7 +16,7 @@ public sealed record SitemapPart(string Path, IReadOnlyList<SitemapUrl> Urls)
 /// <list type="bullet">
 /// <item><c>sitemap-pages.xml</c>: every language's home page, its section pages, its tag pages (thin tags left out)
 /// and the list page of each post kind that has one and has posts in the language;</item>
-/// <item><c>sitemap-tournaments.xml</c>: the list page, every published tournament's page and each match's own page of Module.Tournament, in each
+/// <item><c>sitemap-tournaments.xml</c>: the list page, every published tournament's page, each match's own page and each team's page of Module.Tournament, in each
 /// language (<see cref="SeoOptions.Tournaments"/>; no tournament, no part);</item>
 /// <item><c>sitemap-properties.xml</c>: the search page and every listing on the market of Module.RealEstate, in each language
 /// (<see cref="SeoOptions.RealEstate"/>; no listing, no part);</item>
@@ -84,8 +84,10 @@ public sealed partial class SitemapPlan(SiteCatalog catalog)
         var urls = new List<SitemapUrl>();
         var matches = (await catalog.TournamentMatchesAsync(ct)).Where(m => ids.Contains(m.Tournament))
             .Select(m => $"{prefix}/{m.Tournament.ToString(CultureInfo.InvariantCulture)}/matches/{m.Number.ToString(CultureInfo.InvariantCulture)}");
-        // The list page, then each tournament, then each match: one address per language, all of them alternates of each other.
-        foreach (var path in ids.Select(id => $"{prefix}/{id.ToString(CultureInfo.InvariantCulture)}").Prepend(prefix).Concat(matches))
+        var teams = (await catalog.TournamentTeamsAsync(ct)).Where(t => ids.Contains(t.Tournament))
+            .Select(t => $"{prefix}/{t.Tournament.ToString(CultureInfo.InvariantCulture)}/teams/{t.Team.ToString(CultureInfo.InvariantCulture)}");
+        // The list page, then each tournament, then each match, then each team: one address per language, all of them alternates of each other.
+        foreach (var path in ids.Select(id => $"{prefix}/{id.ToString(CultureInfo.InvariantCulture)}").Prepend(prefix).Concat(matches).Concat(teams))
         {
             var versions = site.Languages.Select(l => (Language: l, Loc: Page(site, l, $"/{l}{path}"))).Where(v => v.Loc is not null).ToList();
             if (versions.Count == 0) continue;
