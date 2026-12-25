@@ -22,7 +22,7 @@ public sealed class GatewayTests
     {
         _gateway.Post = TestPosts.Post(TestPosts.GoodValues(), TestPosts.GoodBody(),
             translations: [TestPosts.Translation("ar", new() { ["headline"] = "عنوان" }, new() { ["p1"] = new() { ["text"] = "<p>نص</p>" } })],
-            slugs: new Dictionary<string, string> { ["en"] = "cairo-metro", ["ar"] = "مترو" });
+            slugs: new Dictionary<string, string> { ["en"] = "cairo-metro", ["ar"] = "مترو" }) with { Language = "en" };
 
         var (status, post) = await Posts().GetAsync("42", Ct);
 
@@ -30,6 +30,7 @@ public sealed class GatewayTests
         _gateway.Requests.ShouldHaveSingleItem().ShouldBe(("GET", "/api/content/posts/42", FakeGateway.Reader, "acme"));
         post!.PostKind.ShouldBe("post.news");
         post.Version.ShouldBe(3);
+        post.Language.ShouldBe("en");
         post.Document.Children!.Select(c => c.NodeId).ShouldBe(["p1", "h1", "p2", "i1"]);
         post.Translations!.ShouldHaveSingleItem().Nodes!["$root"]["headline"].Value.GetString().ShouldBe("عنوان");
         post.Slugs!["ar"].ShouldBe("مترو");

@@ -22,6 +22,10 @@ namespace soft.square.net.WebApi.Modules.Seo.UseCases.Checks;
 /// with the slug.
 /// </param>
 /// <param name="PrimaryCategoryId">Its section (Content's primary category), for the "section" keyword suggestions.</param>
+/// <param name="Language">
+/// The language it is written in, as Content works it out (the document's, else the address's, else the tenant's default);
+/// null from a Content that does not say.
+/// </param>
 /// <param name="Actions">What the caller may do with it now (Content's <c>actions</c>); null from a Content that does not say.</param>
 public sealed record SourcePost(
     int Id,
@@ -33,7 +37,8 @@ public sealed record SourcePost(
     IReadOnlyDictionary<string, string>? Slugs,
     string? UrlPattern = null,
     string? PrimaryCategoryId = null,
-    SourceActions? Actions = null)
+    SourceActions? Actions = null,
+    string? Language = null)
 {
     /// <summary>The caller may change the post's values or its translations (dismissing a suggestion on it needs as much).</summary>
     public bool CallerMayEdit => Actions is null || Actions.EditValues || Actions.Translate;

@@ -158,6 +158,7 @@ public sealed class FakeGateway : HttpMessageHandler
         }),
         contents = Array.Empty<object>(),
         slugs = post.Slugs,
+        language = post.Language,
         actions = new { publish = true, publishOverride = false }
     };
 

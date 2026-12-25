@@ -17,7 +17,7 @@ public sealed class PanelPost
     /// <summary>The node id of the post itself in a translation overlay (Content's and DynamicFields').</summary>
     public const string RootId = "$root";
 
-    /// <summary>The language posts are written in when the root names none (Content's fallback).</summary>
+    /// <summary>The language posts are written in when nothing names one (Content's fallback).</summary>
     public const string FallbackLanguage = "en";
 
     private readonly JsonObject _post;
@@ -32,7 +32,8 @@ public sealed class PanelPost
         Body = Str(post["body"]);
         Document = post["document"] as JsonObject ?? new JsonObject();
         Root = Document["content"] as JsonObject ?? new JsonObject();
-        OriginalLanguage = Str(Root["inLanguage"])?.Trim() is { Length: > 0 } language ? language : FallbackLanguage;
+        OriginalLanguage = Str(post["language"])?.Trim() is { Length: > 0 } said ? said
+            : Str(Root["inLanguage"])?.Trim() is { Length: > 0 } language ? language : FallbackLanguage;
         foreach (var t in post["translations"] as JsonArray ?? [])
             if (t is JsonObject translation && Str(translation["language"]) is { Length: > 0 } tag)
                 Translations[tag] = translation["nodes"] as JsonObject ?? new JsonObject();
@@ -68,7 +69,10 @@ public sealed class PanelPost
     /// <summary>The root's values in the original language.</summary>
     public JsonObject Root { get; }
 
-    /// <summary>The root's <c>inLanguage</c>, else <see cref="FallbackLanguage"/>.</summary>
+    /// <summary>
+    /// The language the post is written in, as Content says (<c>language</c>); from a Content that does not say, the root's
+    /// <c>inLanguage</c>, else <see cref="FallbackLanguage"/>.
+    /// </summary>
     public string OriginalLanguage { get; }
 
     /// <summary>Each translation's overlay (node id → key → <c>{ value, sourceHash }</c>), by language.</summary>
