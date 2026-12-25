@@ -29,7 +29,8 @@ On save, before publishing, and on Validate; never while the editor types. The S
 1. Reads the post from Content (`GET /api/content/posts/{id}`) **as the caller**: their `Authorization` and `X-Tenant`
    go with the request (`SeoGateway`, Infrastructure/Http). A post they may not read is "not found".
 2. Applies the language's translation overlay (`PostLanguage`): parents first, the most specific last. The original
-   language is the root's `inLanguage`, else `en`. A language with no translation is a bad request.
+   language is the one Content says the post is written in (`language`: a post that names none is in the tenant's default
+   language); from a Content that does not say, the root's `inLanguage`, else `en`. A language with no translation is a bad request.
 3. Reads the current policy (`PolicyReader`) and resolves each rule for the post kind and the policy language (the
    culture's primary subtag: `ar-EG` → `ar`).
 4. Renders the page with `soft.square.net.DynamicFields.Rendering` (`DisplayPageRenderer`, display `full`, page mode,

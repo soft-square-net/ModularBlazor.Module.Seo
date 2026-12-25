@@ -318,6 +318,22 @@ public class PanelTests
         post.In("fr").ShouldBeNull(); // no translation, no page
     }
 
+    [Theory]
+    [InlineData("\"language\": \"ar\",", "ar")] // Content says: the tenant's default language
+    [InlineData("", "en")] // a Content that does not say
+    public void A_post_that_names_no_language_is_in_the_one_Content_says(string says, string expected)
+    {
+        var post = PanelPost.Parse($$"""
+            { "id": 7, "postKind": "post.story", "title": "المكتبة", "version": 1, {{says}} "translations": [], "slugs": {},
+              "document": { "schemaId": "post.story", "schemaVersion": 1, "content": { "headline": "المكتبة" }, "style": {}, "children": [] } }
+            """);
+
+        post.Languages.ShouldBe([expected]);
+        post.In(expected)!.IsOriginal.ShouldBeTrue();
+        post.In(expected)!.Headline.ShouldBe("المكتبة");
+        post.In(expected == "ar" ? "en" : "ar").ShouldBeNull();
+    }
+
     [Fact]
     public void The_form_holds_the_language_s_own_values()
     {

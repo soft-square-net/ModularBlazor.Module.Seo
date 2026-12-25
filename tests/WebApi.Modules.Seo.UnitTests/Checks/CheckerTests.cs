@@ -179,6 +179,20 @@ public class CheckerTests
         (await _sources.Checker().CheckAsync("42", null, null, Ct)).Status.ShouldBe(ResultStatus.Invalid);
     }
 
+    [Fact]
+    public async Task A_post_that_names_no_language_is_checked_in_the_one_Content_says_it_is_in()
+    {
+        var unnamed = Post(GoodValues("ar").With(("inLanguage", null)), GoodBody("ar"), slugs: new Dictionary<string, string>());
+        _sources.Post = unnamed;
+        (await _sources.Checker().CheckAsync("42", null, "ar", Ct)).Status.ShouldBe(ResultStatus.Invalid); // a Content that does not say: English, as before
+
+        _sources.Post = unnamed with { Language = "ar" };
+
+        (await _sources.Checker().CheckAsync("42", null, "ar", Ct)).Value.Post.Culture.ShouldBe("ar");
+        (await _sources.Checker().CheckAsync("42", null, null, Ct)).Value.Post.Culture.ShouldBe("ar");
+        (await _sources.Checker().CheckAsync("42", null, "en", Ct)).Status.ShouldBe(ResultStatus.Invalid);
+    }
+
     [Theory]
     [InlineData("", null)]
     [InlineData("42", "a b")]

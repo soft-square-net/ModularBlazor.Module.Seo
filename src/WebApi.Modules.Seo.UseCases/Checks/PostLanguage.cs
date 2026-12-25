@@ -14,7 +14,7 @@ public sealed class PostLanguage
     /// <summary>The node id of the post itself in a translation overlay.</summary>
     public const string RootId = "$root";
 
-    /// <summary>The language posts are written in when the root names none (Content's fallback).</summary>
+    /// <summary>The language posts are written in when nothing names one (Content's fallback).</summary>
     public const string FallbackLanguage = "en";
 
     private PostLanguage(SourcePost post, string culture, string original, IReadOnlyList<SourceTranslation> chain)
@@ -33,7 +33,7 @@ public sealed class PostLanguage
     /// <summary>The language of the page: the original language, or a translation's.</summary>
     public string Culture { get; }
 
-    /// <summary>The language the post is written in (its root's <c>inLanguage</c>, else <see cref="FallbackLanguage"/>).</summary>
+    /// <summary>The language the post is written in (<see cref="OriginalOf"/>).</summary>
     public string OriginalLanguage { get; }
 
     public bool IsOriginal => string.Equals(Culture, OriginalLanguage, StringComparison.OrdinalIgnoreCase);
@@ -58,9 +58,14 @@ public sealed class PostLanguage
         ? slugs.FirstOrDefault(s => string.Equals(s.Key, Culture, StringComparison.OrdinalIgnoreCase)).Value
         : null;
 
-    /// <summary>The post's original language: its root's <c>inLanguage</c>, else <see cref="FallbackLanguage"/>.</summary>
+    /// <summary>
+    /// The post's original language: what Content says it is (<see cref="SourcePost.Language"/>, the one its page is in: a
+    /// post may name none and still be in the tenant's default language), else, from a Content that does not say, its
+    /// root's <c>inLanguage</c>, else <see cref="FallbackLanguage"/>.
+    /// </summary>
     public static string OriginalOf(SourcePost post) =>
-        post.Document.Content.ValueKind == JsonValueKind.Object && post.Document.Content.TryGetProperty("inLanguage", out var v)
+        post.Language?.Trim() is { Length: > 0 } said ? said
+        : post.Document.Content.ValueKind == JsonValueKind.Object && post.Document.Content.TryGetProperty("inLanguage", out var v)
         && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } language
             ? language.Trim()
             : FallbackLanguage;
