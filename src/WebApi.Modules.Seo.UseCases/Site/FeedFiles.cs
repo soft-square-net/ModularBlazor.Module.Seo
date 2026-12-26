@@ -134,7 +134,7 @@ public sealed class LlmsTxtFile(SiteCatalog catalog, ILinkGraphStore graph, IOpt
             lead.Select(p => p.Description).FirstOrDefault(d => !string.IsNullOrWhiteSpace(d)),
             lead.Select(p => p.AlternateName).FirstOrDefault(d => !string.IsNullOrWhiteSpace(d)),
             languages,
-            site.PrimaryHost is { } host ? SiteUrls.Absolute(host, "/" + SitemapIndexFile.Path) : null);
+            site.PrimaryHost is { } host ? SiteUrls.Absolute(host, "/" + SitemapIndexFile.Path, site.PublicBaseUrl) : null);
         return new SiteFile("text/plain; charset=utf-8", body, RobotsFile.MaxAgeSeconds);
     }
 }

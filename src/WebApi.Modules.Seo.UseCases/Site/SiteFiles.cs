@@ -1,5 +1,6 @@
 using soft.square.net.WebApi.Modules.Seo.Core;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using soft.square.net.WebApi.Contracts.Indexing;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Modules.Seo.Core.Site;
@@ -40,6 +41,9 @@ public sealed record SiteRequest(string Path, PolicySnapshot Policy, bool Indexa
 {
     /// <summary>The site's primary host: the publication's, else another language's, else the tenant's first host name.</summary>
     public string? PrimaryHost => ResolvePolicyHandler.SiteHost(Policy.Policy, null, Tenant);
+
+    /// <summary>The site's public address, which gives its host's scheme and port (<see cref="SeoOptions.PublicBaseUrl"/>); null for https on its standard port.</summary>
+    public string? PublicBaseUrl { get; init; }
 }
 
 /// <summary>
@@ -69,7 +73,7 @@ public sealed class RobotsFile(IServiceProvider services) : ISiteFile
         var sitemaps = host is null
             ? []
             : services.GetServices<ISiteFile>().Select(f => f.SitemapPath).OfType<string>()
-                .Select(p => $"https://{host}/{p.TrimStart('/')}").ToList();
+                .Select(p => SiteUrls.Absolute(host, "/" + p.TrimStart('/'), request.PublicBaseUrl)).ToList();
         var body = RobotsTxt.Build(request.Policy.Policy.EffectiveSite, request.Indexable, sitemaps);
         return Task.FromResult<SiteFile?>(new SiteFile("text/plain; charset=utf-8", body, MaxAgeSeconds));
     }
@@ -90,7 +94,8 @@ public sealed class TdmRepFile : ISiteFile
 /// <summary><c>GET /site/{**path}</c>: the site file at that path, or 404.</summary>
 public sealed record GetSiteFileQuery(string? Path) : IQuery<Result<SiteFile>>;
 
-public sealed class GetSiteFileHandler(IEnumerable<ISiteFile> files, PolicyReader reader, SiteIndexing indexing, ITenantContext tenant)
+public sealed class GetSiteFileHandler(IEnumerable<ISiteFile> files, PolicyReader reader, SiteIndexing indexing, ITenantContext tenant,
+    IOptions<SeoOptions> options)
     : IQueryHandler<GetSiteFileQuery, Result<SiteFile>>
 {
     /// <summary>The 503's detail when Content's lists did not answer (in the caller's language).</summary>
@@ -104,7 +109,10 @@ public sealed class GetSiteFileHandler(IEnumerable<ISiteFile> files, PolicyReade
         SiteFile? answer;
         try
         {
-            answer = await file.ServeAsync(new SiteRequest(path, await reader.CurrentAsync(ct), indexing.Indexable, tenant.Tenant), ct);
+            answer = await file.ServeAsync(new SiteRequest(path, await reader.CurrentAsync(ct), indexing.Indexable, tenant.Tenant)
+            {
+                PublicBaseUrl = options.Value.PublicBaseUrl.Trim().Replace("{tenant}", Uri.EscapeDataString(tenant.TenantId ?? ""), StringComparison.Ordinal)
+            }, ct);
         }
         catch (SiteListsUnavailableException)
         {

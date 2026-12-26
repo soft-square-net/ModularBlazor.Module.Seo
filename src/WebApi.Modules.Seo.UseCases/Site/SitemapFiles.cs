@@ -149,7 +149,7 @@ public sealed partial class SitemapPlan(SiteCatalog catalog)
         }
 
         var urls = new List<SitemapUrl>();
-        var root = site.PrimaryHost is { } primary ? SiteUrls.Absolute(primary, "/") : null;
+        var root = site.PrimaryHost is { } primary ? SiteUrls.Absolute(primary, "/", site.PublicBaseUrl) : null;
         foreach (var (language, (loc, newest)) in homes)
         {
             List<SitemapAlternate> alternates = [.. homes.Select(h => new SitemapAlternate(h.Key, h.Value.Loc))];
@@ -231,7 +231,7 @@ public sealed class SitemapIndexFile(SitemapPlan plan, IOptions<SeoOptions> opti
     {
         if (!request.Indexable || request.PrimaryHost is not { } host) return null;
         var parts = await plan.PartsAsync(SiteView.Of(request, options.Value), ct);
-        var body = SitemapXml.Index(parts.Select(p => new SitemapRef(SiteUrls.Absolute(host, "/" + p.Path), p.LastModified)));
+        var body = SitemapXml.Index(parts.Select(p => new SitemapRef(SiteUrls.Absolute(host, "/" + p.Path, request.PublicBaseUrl), p.LastModified)));
         return new SiteFile(ContentType, body, MaxAgeSeconds);
     }
 }

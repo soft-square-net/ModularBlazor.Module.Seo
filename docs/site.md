@@ -204,7 +204,9 @@ crawler reading the index and then its parts costs one pass over the lists.
 
 - **Languages**: the publication profile's (`settings.json`'s `languages`); a tenant whose profile has none gets
   `Seo:SiteLanguages` (`en`, `ar`). **Hosts**: each language's (`hosts`), every address absolute and escaped
-  (`/ar/أخبار` → `/ar/%D8%A3…`).
+  (`/ar/أخبار` → `/ar/%D8%A3…`). A host is a name without a port, so addresses are `https://{host}/…`; for a site on another
+  scheme or port set `Seo:PublicBaseUrl` (`http://{tenant}.localhost:5280`, as `Site:PublicBaseUrl` of Module.Site): its
+  scheme and port are used for that host in the sitemaps, the feeds, `llms.txt` and `robots.txt`.
 - **The indexable flag off**: the sitemaps and `llms.txt` are **404** (not empty): there is nothing to crawl, and
   `robots.txt` (`Disallow: /`) names none. Feeds are still served: they are for readers, and the pages they link to carry
   `noindex`. 404 too when no host is known.

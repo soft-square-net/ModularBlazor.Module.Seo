@@ -283,7 +283,7 @@ public sealed class SiteDataTests : IDisposable
         await using var provider = services.BuildServiceProvider();
         var tenant = Substitute.For<ITenantContext>();
         var handler = new GetSiteFileHandler(provider.GetServices<ISiteFile>(), new PolicyReader(new EfRepository<SeoPolicy>(context), Catalog),
-            Indexing(true), tenant);
+            Indexing(true), tenant, Options.Create(new SeoOptions()));
 
         var robots = (await handler.Handle(new GetSiteFileQuery("/robots.txt"), Ct)).Value;
         robots.ContentType.ShouldBe("text/plain; charset=utf-8");

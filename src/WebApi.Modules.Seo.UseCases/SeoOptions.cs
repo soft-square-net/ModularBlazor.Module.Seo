@@ -13,6 +13,14 @@ public sealed class SeoOptions
     public string ApiBaseUrl { get; set; } = "http://localhost:5080";
 
     /// <summary>
+    /// The site's public address, e.g. <c>http://{tenant}.localhost:5280</c> (<c>{tenant}</c> is the tenant id), as
+    /// <c>Site:PublicBaseUrl</c> of Module.Site. The hosts of the publication profile are names without a port: the feeds,
+    /// the sitemaps, <c>llms.txt</c> and <c>robots.txt</c> take the scheme and port from here for this host. Empty (the
+    /// default): <c>https</c> on its standard port.
+    /// </summary>
+    public string PublicBaseUrl { get; set; } = "";
+
+    /// <summary>
     /// How long a check's answer is kept for the same post version, language and policy version, in minutes (0: never
     /// kept). The SEO panel and the publish step then don't render the same version twice. Default 5.
     /// </summary>
