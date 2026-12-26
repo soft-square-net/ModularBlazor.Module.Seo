@@ -297,6 +297,9 @@ public sealed partial class SiteCatalog(ISiteLists lists, ILinkGraphStore graph,
 /// <summary>The site's languages and hosts as the crawl files write them.</summary>
 public sealed record SiteView(PolicyDocument Policy, IReadOnlyList<string> Languages, string? PrimaryHost, IReadOnlyDictionary<string, string> Hosts)
 {
+    /// <summary>The site's public address (<see cref="SiteRequest.PublicBaseUrl"/>).</summary>
+    public string? PublicBaseUrl { get; init; }
+
     /// <summary>
     /// The languages of the publication profile (lower case, in order), else <see cref="SeoOptions.SiteLanguages"/>; each
     /// language's host (its own, else the primary host).
@@ -310,7 +313,7 @@ public sealed record SiteView(PolicyDocument Policy, IReadOnlyList<string> Langu
         var hosts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var language in languages)
             if (ResolvePolicyHandler.SiteHost(policy, language, request.Tenant) is { } host) hosts[language] = host;
-        return new SiteView(policy, languages, request.PrimaryHost, hosts);
+        return new SiteView(policy, languages, request.PrimaryHost, hosts) { PublicBaseUrl = request.PublicBaseUrl };
     }
 
     /// <summary>The profile in the language, else in its primary language (<c>ar</c> for <c>ar-eg</c>).</summary>
@@ -326,7 +329,7 @@ public sealed record SiteView(PolicyDocument Policy, IReadOnlyList<string> Langu
 
     /// <summary>An address in the language, on its host; null when no host is known.</summary>
     public string? Url(string language, string path) =>
-        (Hosts.GetValueOrDefault(language) ?? PrimaryHost) is { } host ? Core.Site.SiteUrls.Absolute(host, path) : null;
+        (Hosts.GetValueOrDefault(language) ?? PrimaryHost) is { } host ? Core.Site.SiteUrls.Absolute(host, path, PublicBaseUrl) : null;
 
     /// <summary>The language a path is in (its first segment), when it is one of the site's.</summary>
     public string? LanguageOf(string? culture) =>

@@ -148,15 +148,22 @@ public static class SiteUrls
     /// <summary>
     /// <c>https://{host}{path}</c>, the path escaped as an address must be (RFC 3986): characters outside ASCII and spaces
     /// percent-encoded as UTF-8, what is already escaped kept. A path that is already a whole http(s) address is escaped
-    /// the same way and kept on its host.
+    /// the same way and kept on its host. A host is a name without a port: when it is the host of the site's public address
+    /// (<paramref name="publicBaseUrl"/>, <c>http://daily.localhost:5280</c>), that one's scheme and port are used.
     /// </summary>
-    public static string Absolute(string host, string path)
+    public static string Absolute(string host, string path, string? publicBaseUrl = null)
     {
         if (path.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             return Escape(path);
         if (path.StartsWith("//", StringComparison.Ordinal)) return "https:" + Escape(path);
-        return "https://" + host + Escape(path.StartsWith('/') ? path : "/" + path);
+        return Origin(host, publicBaseUrl) + Escape(path.StartsWith('/') ? path : "/" + path);
     }
+
+    private static string Origin(string host, string? publicBaseUrl) =>
+        Uri.TryCreate(publicBaseUrl, UriKind.Absolute, out var site) && site.Scheme is "http" or "https"
+        && string.Equals(site.Host, host, StringComparison.OrdinalIgnoreCase)
+            ? site.GetLeftPart(UriPartial.Authority)
+            : "https://" + host;
 
     /// <summary>Percent-encodes what may not stand in an address as it is (non-ASCII, spaces, quotes, angle brackets).</summary>
     public static string Escape(string text)

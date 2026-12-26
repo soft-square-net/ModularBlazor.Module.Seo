@@ -125,7 +125,7 @@ public sealed class SiteFileTests
         using var scope = services.CreateScope();
         var sp = scope.ServiceProvider;
         var handler = new GetSiteFileHandler(sp.GetServices<ISiteFile>(), new PolicyReader(reader, new BuiltInRuleCatalog()),
-            sp.GetRequiredService<SiteIndexing>(), sp.GetRequiredService<ITenantContext>());
+            sp.GetRequiredService<SiteIndexing>(), sp.GetRequiredService<ITenantContext>(), Options.Create(_options));
         return await handler.Handle(new GetSiteFileQuery(path), Ct);
     }
 
@@ -533,6 +533,25 @@ public sealed class SiteFileTests
         items[0].Element("description")!.Value.ShouldBe("Summary p-new");
         items[0].Element(XNamespace.Get(FeedXml.MediaNs) + "content")!.Attribute("url")!.Value.ShouldBe("https://cdn.daily.com/p-new.webp");
         _lists.Asked.ShouldContain(q => q.PageSize == _options.FeedItems);
+    }
+
+    [Fact]
+    public async Task The_public_address_gives_its_host_the_scheme_and_port_and_leaves_other_hosts()
+    {
+        _options.PublicBaseUrl = "http://{tenant}.localhost:5280/";
+        var policy = Policy() with { Publication = new PublicationSettings(false, "Acme.localhost") };
+
+        var channel = (await XmlAsync("en/feed.xml", policy)).Root!.Element("channel")!;
+        channel.Element("link")!.Value.ShouldBe("http://acme.localhost:5280/en/");
+        channel.Elements("item").First().Element("link")!.Value.ShouldBe("http://acme.localhost:5280/en/news/metro-opens");
+        Locs(await XmlAsync("sitemap.xml", policy)).ShouldAllBe(l => l.StartsWith("http://acme.localhost:5280/sitemap-"));
+        (await GetAsync("robots.txt", policy)).Value.Body.ShouldContain("Sitemap: http://acme.localhost:5280/sitemap.xml\n");
+        var llms = (await GetAsync("llms.txt", policy)).Value.Body;
+        llms.ShouldContain("(http://acme.localhost:5280/sitemap.xml)");
+        llms.ShouldNotContain("https://acme.localhost", Case.Insensitive);
+
+        // The Arabic edition is on a host of its own, which the setting says nothing about.
+        (await XmlAsync("ar/feed.xml", policy)).Root!.Element("channel")!.Element("link")!.Value.ShouldBe("https://ar.daily.com/ar/");
     }
 
     [Fact]
